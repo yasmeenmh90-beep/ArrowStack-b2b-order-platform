@@ -1,0 +1,103 @@
+"""Admin-only management of client companies and user accounts."""
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.errors import BusinessRuleError, ConflictError, NotFoundError
+from app.core.security import hash_password
+from app.db import get_db
+from app.deps import admin_only, staff_or_admin
+from app.models import Company, Role, User
+from app.schemas import CompanyCreate, CompanyOut, CompanyUpdate, UserCreate, UserOut, UserUpdate
+from app.services import audit
+
+router = APIRouter(tags=["admin"])
+
+
+# ---------- Companies ----------
+@router.get("/companies", response_model=list[CompanyOut])
+def list_companies(db: Session = Depends(get_db), _: User = Depends(staff_or_admin)):
+    return db.scalars(select(Company).order_by(Company.name)).all()
+
+
+@router.post("/companies", response_model=CompanyOut, status_code=201)
+def create_company(body: CompanyCreate, db: Session = Depends(get_db), user: User = Depends(admin_only)):
+    if db.scalar(select(Company).where(func.lower(Company.name) == body.name.lower())):
+        raise ConflictError("A company with this name already exists")
+    company = Company(**body.model_dump())
+    db.add(company)
+    db.flush()
+    audit.record(db, user, "company.created", "company", company.id, body.model_dump())
+    db.commit()
+    return company
+
+
+@router.patch("/companies/{company_id}", response_model=CompanyOut)
+def update_company(
+    company_id: int, body: CompanyUpdate, db: Session = Depends(get_db), user: User = Depends(admin_only)
+):
+    company = db.get(Company, company_id)
+    if company is None:
+        raise NotFoundError("Company not found")
+    changes = body.model_dump(exclude_unset=True)
+    for k, v in changes.items():
+        setattr(company, k, v)
+    audit.record(db, user, "company.updated", "company", company.id, changes)
+    db.commit()
+    return company
+
+
+# ---------- Users ----------
+@router.get("/users", response_model=list[UserOut])
+def list_users(db: Session = Depends(get_db), _: User = Depends(admin_only)):
+    return db.scalars(select(User).order_by(User.id)).all()
+
+
+@router.post("/users", response_model=UserOut, status_code=201)
+def create_user(body: UserCreate, db: Session = Depends(get_db), admin: User = Depends(admin_only)):
+    if db.scalar(select(User).where(func.lower(User.email) == body.email.lower())):
+        raise ConflictError("A user with this email already exists")
+    if body.role == Role.CUSTOMER:
+        if body.company_id is None:
+            raise BusinessRuleError("Customer users must belong to a company")
+        if db.get(Company, body.company_id) is None:
+            raise NotFoundError("Company not found")
+    elif body.company_id is not None:
+        raise BusinessRuleError("Only CUSTOMER users can be linked to a company")
+
+    new_user = User(
+        email=body.email.lower(),
+        full_name=body.full_name,
+        password_hash=hash_password(body.password),
+        role=body.role,
+        company_id=body.company_id,
+    )
+    db.add(new_user)
+    db.flush()
+    audit.record(db, admin, "user.created", "user", new_user.id,
+                 {"email": new_user.email, "role": body.role.value, "company_id": body.company_id})
+    db.commit()
+    return new_user
+
+
+@router.patch("/users/{user_id}", response_model=UserOut)
+def update_user(
+    user_id: int, body: UserUpdate, db: Session = Depends(get_db), admin: User = Depends(admin_only)
+):
+    target = db.get(User, user_id)
+    if target is None:
+        raise NotFoundError("User not found")
+    if target.id == admin.id and body.is_active is False:
+        raise BusinessRuleError("You cannot deactivate your own account")
+
+    changes = body.model_dump(exclude_unset=True)
+    if "password" in changes:
+        target.password_hash = hash_password(changes.pop("password"))
+        changes["password"] = "***changed***"
+    for k, v in changes.items():
+        if k != "password":
+            setattr(target, k, v)
+    audit.record(db, admin, "user.updated", "user", target.id, changes)
+    db.commit()
+    return target

@@ -1,0 +1,178 @@
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.core.errors import NotFoundError
+from app.db import get_db
+from app.deps import admin_only, customer_only, get_current_user, staff_or_admin
+from app.models import Invoice, InvoiceStatus, Order, OrderStatus, Product, Role, User
+from app.schemas import (
+    CheckoutRequest,
+    DashboardStats,
+    InvoiceOut,
+    OrderItemOut,
+    OrderOut,
+    OrderStatusChange,
+    OrderSummaryOut,
+    Page,
+)
+from app.services import orders as order_service
+
+router = APIRouter(tags=["orders"])
+
+
+def to_order_out(order: Order, user: User) -> OrderOut:
+    return OrderOut(
+        id=order.id,
+        order_number=order.order_number,
+        company_id=order.company_id,
+        company_name=order.company.name,
+        placed_by_id=order.placed_by_id,
+        placed_by_email=order.placed_by.email,
+        status=order.status,
+        subtotal=order.subtotal,
+        tax_amount=order.tax_amount,
+        total=order.total,
+        notes=order.notes,
+        cancel_reason=order.cancel_reason,
+        created_at=order.created_at,
+        updated_at=order.updated_at,
+        items=[OrderItemOut.model_validate(i) for i in order.items],
+        invoice_id=order.invoice.id if order.invoice else None,
+        allowed_transitions=order_service.allowed_transitions(order, user),
+    )
+
+
+def to_invoice_out(inv: Invoice) -> InvoiceOut:
+    return InvoiceOut(
+        id=inv.id,
+        invoice_number=inv.invoice_number,
+        order_id=inv.order_id,
+        order_number=inv.order.order_number,
+        company_id=inv.company_id,
+        company_name=inv.company.name,
+        amount=inv.amount,
+        status=inv.status,
+        issued_on=inv.issued_on,
+        due_on=inv.due_on,
+        paid_at=inv.paid_at,
+        is_overdue=inv.status == InvoiceStatus.UNPAID and inv.due_on < date.today(),
+    )
+
+
+def _get_visible_order(db: Session, order_id: int, user: User) -> Order:
+    order = db.get(Order, order_id)
+    # 404 (not 403) for other companies' orders so IDs can't be probed.
+    if order is None or (user.role == Role.CUSTOMER and order.company_id != user.company_id):
+        raise NotFoundError("Order not found")
+    return order
+
+
+# ---------- Orders ----------
+@router.post("/orders", response_model=OrderOut, status_code=201)
+def place_order(body: CheckoutRequest, db: Session = Depends(get_db), user: User = Depends(customer_only)):
+    order = order_service.checkout(db, user, body.notes)
+    return to_order_out(order, user)
+
+
+@router.get("/orders", response_model=Page[OrderSummaryOut])
+def list_orders(
+    status: OrderStatus | None = None,
+    company_id: int | None = None,
+    q: str | None = Query(default=None, max_length=30),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    stmt = select(Order).options(selectinload(Order.company))
+    if user.role == Role.CUSTOMER:
+        stmt = stmt.where(Order.company_id == user.company_id)
+    elif company_id:
+        stmt = stmt.where(Order.company_id == company_id)
+    if status:
+        stmt = stmt.where(Order.status == status)
+    if q:
+        stmt = stmt.where(Order.order_number.ilike(f"%{q}%"))
+
+    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
+    rows = db.scalars(
+        stmt.order_by(Order.created_at.desc(), Order.id.desc()).offset((page - 1) * page_size).limit(page_size)
+    ).all()
+    items = [
+        OrderSummaryOut(
+            id=o.id, order_number=o.order_number, company_id=o.company_id, company_name=o.company.name,
+            status=o.status, total=o.total, created_at=o.created_at,
+        )
+        for o in rows
+    ]
+    return Page(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.get("/orders/{order_id}", response_model=OrderOut)
+def get_order(order_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return to_order_out(_get_visible_order(db, order_id, user), user)
+
+
+@router.post("/orders/{order_id}/status", response_model=OrderOut)
+def change_order_status(
+    order_id: int, body: OrderStatusChange, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    order = _get_visible_order(db, order_id, user)
+    order = order_service.change_status(db, order, user, body.status, body.reason)
+    return to_order_out(order, user)
+
+
+# ---------- Invoices ----------
+@router.get("/invoices", response_model=list[InvoiceOut])
+def list_invoices(
+    status: InvoiceStatus | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    stmt = select(Invoice).options(selectinload(Invoice.order), selectinload(Invoice.company))
+    if user.role == Role.CUSTOMER:
+        stmt = stmt.where(Invoice.company_id == user.company_id)
+    if status:
+        stmt = stmt.where(Invoice.status == status)
+    return [to_invoice_out(i) for i in db.scalars(stmt.order_by(Invoice.id.desc())).all()]
+
+
+@router.get("/invoices/{invoice_id}", response_model=InvoiceOut)
+def get_invoice(invoice_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    inv = db.get(Invoice, invoice_id)
+    if inv is None or (user.role == Role.CUSTOMER and inv.company_id != user.company_id):
+        raise NotFoundError("Invoice not found")
+    return to_invoice_out(inv)
+
+
+@router.post("/invoices/{invoice_id}/pay", response_model=InvoiceOut)
+def pay_invoice(invoice_id: int, db: Session = Depends(get_db), user: User = Depends(admin_only)):
+    inv = db.get(Invoice, invoice_id)
+    if inv is None:
+        raise NotFoundError("Invoice not found")
+    return to_invoice_out(order_service.mark_invoice_paid(db, inv, user))
+
+
+# ---------- Dashboard ----------
+@router.get("/dashboard", response_model=DashboardStats)
+def dashboard(db: Session = Depends(get_db), _: User = Depends(staff_or_admin)):
+    by_status = {s.value: 0 for s in OrderStatus}
+    for status, count in db.execute(select(Order.status, func.count()).group_by(Order.status)):
+        by_status[status.value] = count
+    active = Product.is_active.is_(True)
+    return DashboardStats(
+        orders_by_status=by_status,
+        low_stock_products=db.scalar(
+            select(func.count()).where(active, Product.stock_qty > 0, Product.stock_qty <= Product.low_stock_threshold)
+        ),
+        out_of_stock_products=db.scalar(select(func.count()).where(active, Product.stock_qty <= 0)),
+        unpaid_invoice_total=db.scalar(
+            select(func.coalesce(func.sum(Invoice.amount), 0)).where(Invoice.status == InvoiceStatus.UNPAID)
+        ),
+        overdue_invoices=db.scalar(
+            select(func.count()).where(Invoice.status == InvoiceStatus.UNPAID, Invoice.due_on < date.today())
+        ),
+    )

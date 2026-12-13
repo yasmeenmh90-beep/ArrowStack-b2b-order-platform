@@ -1,0 +1,5 @@
+# alembic migration check 2026-12-13T10:20:37Z
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema
+INFO  [alembic.runtime.migration] Running downgrade 0001 -> , initial schema
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema
+No new upgrade operations detected.

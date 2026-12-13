@@ -1,0 +1,247 @@
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Annotated, Generic, TypeVar
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.models import InvoiceStatus, OrderStatus, Role
+
+T = TypeVar("T")
+
+Money = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
+
+
+class ORMModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class Page(BaseModel, Generic[T]):
+    items: list[T]
+    total: int
+    page: int
+    page_size: int
+
+
+# ---------- Auth ----------
+class LoginRequest(BaseModel):
+    # Plain string on purpose: login only looks the address up, it doesn't need
+    # EmailStr's deliverability rules (which reject reserved TLDs like .test).
+    email: str = Field(min_length=3, max_length=255, pattern=r"^[^@\s]+@[^@\s]+$")
+    password: str = Field(min_length=1, max_length=128)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: "UserOut"
+
+
+# ---------- Companies ----------
+class CompanyCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=200)
+    tax_id: str | None = Field(default=None, max_length=50)
+    billing_address: str | None = Field(default=None, max_length=1000)
+
+
+class CompanyUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    tax_id: str | None = Field(default=None, max_length=50)
+    billing_address: str | None = Field(default=None, max_length=1000)
+    is_active: bool | None = None
+
+
+class CompanyOut(ORMModel):
+    id: int
+    name: str
+    tax_id: str | None
+    billing_address: str | None
+    is_active: bool
+
+
+# ---------- Users ----------
+class UserCreate(BaseModel):
+    email: EmailStr
+    full_name: str = Field(min_length=2, max_length=200)
+    password: str = Field(min_length=8, max_length=128)
+    role: Role
+    company_id: int | None = None
+
+
+class UserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=200)
+    is_active: bool | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+
+
+class UserOut(ORMModel):
+    id: int
+    email: str
+    full_name: str
+    role: Role
+    company_id: int | None
+    is_active: bool
+
+
+# ---------- Products ----------
+class ProductCreate(BaseModel):
+    sku: str = Field(min_length=2, max_length=64, pattern=r"^[A-Za-z0-9\-_]+$")
+    name: str = Field(min_length=2, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+    category: str | None = Field(default=None, max_length=100)
+    unit_price: Money
+    stock_qty: int = Field(default=0, ge=0)
+    low_stock_threshold: int = Field(default=10, ge=0)
+
+    @field_validator("sku")
+    @classmethod
+    def upper_sku(cls, v: str) -> str:
+        return v.upper()
+
+
+class ProductUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+    category: str | None = Field(default=None, max_length=100)
+    unit_price: Money | None = None
+    low_stock_threshold: int | None = Field(default=None, ge=0)
+    is_active: bool | None = None
+
+
+class StockAdjustment(BaseModel):
+    delta: int = Field(description="Positive to add stock, negative to remove")
+    reason: str = Field(min_length=3, max_length=255)
+
+    @field_validator("delta")
+    @classmethod
+    def non_zero(cls, v: int) -> int:
+        if v == 0:
+            raise ValueError("delta must not be zero")
+        return v
+
+
+class ProductOut(ORMModel):
+    id: int
+    sku: str
+    name: str
+    description: str | None
+    category: str | None
+    unit_price: Decimal
+    stock_qty: int
+    low_stock_threshold: int
+    stock_status: str
+    is_active: bool
+
+
+# ---------- Cart ----------
+class CartItemIn(BaseModel):
+    product_id: int
+    quantity: int = Field(gt=0, le=10_000)
+
+
+class CartItemUpdate(BaseModel):
+    quantity: int = Field(gt=0, le=10_000)
+
+
+class CartItemOut(ORMModel):
+    id: int
+    product_id: int
+    quantity: int
+    product: ProductOut
+    line_total: Decimal
+
+
+class CartOut(BaseModel):
+    items: list[CartItemOut]
+    subtotal: Decimal
+    tax_amount: Decimal
+    total: Decimal
+    warnings: list[str] = []
+
+
+# ---------- Orders ----------
+class CheckoutRequest(BaseModel):
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class OrderStatusChange(BaseModel):
+    status: OrderStatus
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class OrderItemOut(ORMModel):
+    id: int
+    product_id: int
+    sku: str
+    product_name: str
+    unit_price: Decimal
+    quantity: int
+    line_total: Decimal
+
+
+class OrderSummaryOut(ORMModel):
+    id: int
+    order_number: str
+    company_id: int
+    company_name: str
+    status: OrderStatus
+    total: Decimal
+    created_at: datetime
+
+
+class OrderOut(ORMModel):
+    id: int
+    order_number: str
+    company_id: int
+    company_name: str
+    placed_by_id: int
+    placed_by_email: str
+    status: OrderStatus
+    subtotal: Decimal
+    tax_amount: Decimal
+    total: Decimal
+    notes: str | None
+    cancel_reason: str | None
+    created_at: datetime
+    updated_at: datetime
+    items: list[OrderItemOut]
+    invoice_id: int | None
+    allowed_transitions: list[OrderStatus] = []
+
+
+# ---------- Invoices ----------
+class InvoiceOut(ORMModel):
+    id: int
+    invoice_number: str
+    order_id: int
+    order_number: str
+    company_id: int
+    company_name: str
+    amount: Decimal
+    status: InvoiceStatus
+    issued_on: date
+    due_on: date
+    paid_at: datetime | None
+    is_overdue: bool
+
+
+# ---------- Audit ----------
+class AuditLogOut(ORMModel):
+    id: int
+    actor_id: int | None
+    actor_email: str | None
+    action: str
+    entity_type: str
+    entity_id: str | None
+    details: dict | None
+    created_at: datetime
+
+
+class DashboardStats(BaseModel):
+    orders_by_status: dict[str, int]
+    low_stock_products: int
+    out_of_stock_products: int
+    unpaid_invoice_total: Decimal
+    overdue_invoices: int
+
+
+TokenResponse.model_rebuild()

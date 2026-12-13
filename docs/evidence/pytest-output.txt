@@ -1,0 +1,14 @@
+# pytest run 2026-12-13T10:19:47Z against PostgreSQL 16
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.7.0
+rootdir: /home/claude/b2b-order-platform/backend
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0
+collected 27 items
+
+tests/test_auth_and_roles.py ..........                                  [ 37%]
+tests/test_orders_and_invoices.py .........                              [ 70%]
+tests/test_products_and_cart.py ........                                 [100%]
+
+============================= 27 passed in 48.54s ==============================

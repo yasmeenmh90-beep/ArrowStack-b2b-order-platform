@@ -1,0 +1,209 @@
+"""Order lifecycle: checkout, status transitions, stock reservation and invoicing."""
+
+import uuid
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.errors import BusinessRuleError, ForbiddenError
+from app.models import (
+    CartItem,
+    Invoice,
+    InvoiceStatus,
+    Order,
+    OrderItem,
+    OrderStatus,
+    Product,
+    Role,
+    User,
+)
+from app.services import audit
+from app.services.pricing import line_total, totals
+
+# Which status can follow which, and who may make the move.
+TRANSITIONS: dict[OrderStatus, dict[OrderStatus, set[Role]]] = {
+    OrderStatus.PENDING: {
+        OrderStatus.APPROVED: {Role.ADMIN, Role.STAFF},
+        OrderStatus.CANCELLED: {Role.ADMIN, Role.STAFF, Role.CUSTOMER},
+    },
+    OrderStatus.APPROVED: {
+        OrderStatus.SHIPPED: {Role.ADMIN, Role.STAFF},
+        OrderStatus.CANCELLED: {Role.ADMIN, Role.STAFF},
+    },
+    OrderStatus.SHIPPED: {OrderStatus.DELIVERED: {Role.ADMIN, Role.STAFF}},
+    OrderStatus.DELIVERED: {},
+    OrderStatus.CANCELLED: {},
+}
+
+
+def allowed_transitions(order: Order, user: User) -> list[OrderStatus]:
+    if user.role == Role.CUSTOMER and order.company_id != user.company_id:
+        return []
+    return [s for s, roles in TRANSITIONS[order.status].items() if user.role in roles]
+
+
+def _lock_products(db: Session, product_ids: list[int]) -> dict[int, Product]:
+    # Lock rows in a stable order to avoid deadlocks between concurrent checkouts.
+    rows = db.scalars(
+        select(Product).where(Product.id.in_(product_ids)).order_by(Product.id).with_for_update()
+    ).all()
+    return {p.id: p for p in rows}
+
+
+def checkout(db: Session, user: User, notes: str | None) -> Order:
+    """Turn the user's cart into a PENDING order and reserve stock atomically."""
+    cart = db.scalars(
+        select(CartItem).where(CartItem.user_id == user.id).order_by(CartItem.id)
+    ).all()
+    if not cart:
+        raise BusinessRuleError("Cart is empty")
+
+    products = _lock_products(db, [c.product_id for c in cart])
+
+    problems = []
+    for item in cart:
+        p = products.get(item.product_id)
+        if p is None or not p.is_active:
+            problems.append({"product_id": item.product_id, "issue": "product unavailable"})
+        elif p.stock_qty < item.quantity:
+            problems.append(
+                {
+                    "product_id": p.id,
+                    "sku": p.sku,
+                    "issue": "insufficient stock",
+                    "requested": item.quantity,
+                    "available": p.stock_qty,
+                }
+            )
+    if problems:
+        raise BusinessRuleError("Some cart items cannot be fulfilled", problems)
+
+    order = Order(
+        order_number=f"TMP-{uuid.uuid4().hex[:12]}",
+        company_id=user.company_id,
+        placed_by_id=user.id,
+        status=OrderStatus.PENDING,
+        notes=notes,
+        subtotal=Decimal("0"),
+        tax_amount=Decimal("0"),
+        total=Decimal("0"),
+    )
+    subtotal = Decimal("0")
+    for item in cart:
+        p = products[item.product_id]
+        lt = line_total(p.unit_price, item.quantity)
+        subtotal += lt
+        order.items.append(
+            OrderItem(
+                product_id=p.id,
+                sku=p.sku,
+                product_name=p.name,
+                unit_price=p.unit_price,
+                quantity=item.quantity,
+                line_total=lt,
+            )
+        )
+        p.stock_qty -= item.quantity
+
+    order.subtotal, order.tax_amount, order.total = totals(subtotal)
+    db.add(order)
+    db.flush()
+    order.order_number = f"ORD-{order.id:06d}"
+
+    for item in cart:
+        db.delete(item)
+
+    audit.record(
+        db, user, "order.placed", "order", order.id,
+        {
+            "order_number": order.order_number,
+            "total": order.total,
+            "lines": [{"sku": i.sku, "qty": i.quantity} for i in order.items],
+        },
+    )
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+def _restock(db: Session, order: Order) -> None:
+    products = _lock_products(db, [i.product_id for i in order.items])
+    for item in order.items:
+        products[item.product_id].stock_qty += item.quantity
+
+
+def _issue_invoice(db: Session, order: Order) -> Invoice:
+    today = date.today()
+    invoice = Invoice(
+        invoice_number=f"TMP-{uuid.uuid4().hex[:12]}",
+        order_id=order.id,
+        company_id=order.company_id,
+        amount=order.total,
+        status=InvoiceStatus.UNPAID,
+        issued_on=today,
+        due_on=today + timedelta(days=get_settings().invoice_due_days),
+    )
+    db.add(invoice)
+    db.flush()
+    invoice.invoice_number = f"INV-{invoice.id:06d}"
+    return invoice
+
+
+def change_status(
+    db: Session, order: Order, user: User, new_status: OrderStatus, reason: str | None
+) -> Order:
+    if user.role == Role.CUSTOMER and order.company_id != user.company_id:
+        raise ForbiddenError("This order belongs to another company")
+
+    old_status = order.status
+    options = TRANSITIONS[old_status]
+    if new_status not in options:
+        raise BusinessRuleError(
+            f"Cannot move order from {old_status.value} to {new_status.value}",
+            {"allowed": [s.value for s in options]},
+        )
+    if user.role not in options[new_status]:
+        raise ForbiddenError(f"Your role cannot move an order to {new_status.value}")
+    if new_status == OrderStatus.CANCELLED and not (reason and reason.strip()):
+        raise BusinessRuleError("A reason is required to cancel an order")
+
+    details: dict = {"from": old_status.value, "to": new_status.value}
+
+    if new_status == OrderStatus.APPROVED:
+        invoice = _issue_invoice(db, order)
+        details["invoice_number"] = invoice.invoice_number
+        audit.record(
+            db, user, "invoice.issued", "invoice", invoice.id,
+            {"invoice_number": invoice.invoice_number, "amount": invoice.amount,
+             "order_number": order.order_number},
+        )
+    elif new_status == OrderStatus.CANCELLED:
+        _restock(db, order)
+        order.cancel_reason = reason.strip()
+        details["reason"] = order.cancel_reason
+        details["restocked"] = [{"sku": i.sku, "qty": i.quantity} for i in order.items]
+        if order.invoice is not None and order.invoice.status == InvoiceStatus.UNPAID:
+            order.invoice.status = InvoiceStatus.VOID
+            details["invoice_voided"] = order.invoice.invoice_number
+
+    order.status = new_status
+    audit.record(db, user, "order.status_changed", "order", order.id,
+                 {"order_number": order.order_number, **details})
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+def mark_invoice_paid(db: Session, invoice: Invoice, user: User) -> Invoice:
+    if invoice.status != InvoiceStatus.UNPAID:
+        raise BusinessRuleError(f"Only UNPAID invoices can be paid (current: {invoice.status.value})")
+    invoice.status = InvoiceStatus.PAID
+    invoice.paid_at = datetime.now(timezone.utc)
+    audit.record(db, user, "invoice.paid", "invoice", invoice.id,
+                 {"invoice_number": invoice.invoice_number, "amount": invoice.amount})
+    db.commit()
+    db.refresh(invoice)
+    return invoice
