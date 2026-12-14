@@ -20,11 +20,14 @@ const BADGE_CLASS: Record<string, string> = {
 };
 const BADGE_TEXT: Record<string, string> = {
   IN_STOCK: "In stock", LOW_STOCK: "Low stock", OUT_OF_STOCK: "Out of stock",
+  ADMIN: "Admin", STAFF: "Staff", CUSTOMER: "Buyer",
 };
 
-export function Badge({ value }: { value: string }) {
-  const text = BADGE_TEXT[value] ?? value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
-  return <span className={`badge ${BADGE_CLASS[value] ?? "grey"}`}><i />{text}</span>;
+export type Tone = "green" | "amber" | "red" | "blue" | "violet" | "grey";
+
+export function Badge({ value, text, tone }: { value: string; text?: string; tone?: Tone }) {
+  const label = text ?? BADGE_TEXT[value] ?? value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
+  return <span className={`badge ${tone ?? BADGE_CLASS[value] ?? "grey"}`}><i />{label}</span>;
 }
 
 // ---------- Feedback ----------
@@ -38,9 +41,9 @@ export function ErrorBox({ error }: { error: unknown }) {
   );
 }
 
-export function Empty({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
+export function Empty({ icon, title, children, standalone = true }: { icon?: ReactNode; title: string; children?: ReactNode; standalone?: boolean }) {
   return (
-    <div className="empty">
+    <div className={`empty ${standalone ? "empty-standalone" : ""}`}>
       {icon && <div className="empty-icon">{icon}</div>}
       <div className="empty-title">{title}</div>
       {children && <div className="empty-body">{children}</div>}
@@ -56,11 +59,11 @@ export function Skeleton({ rows = 5 }: { rows?: number }) {
   );
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions, badge }: { title: string; subtitle?: ReactNode; actions?: ReactNode; badge?: ReactNode }) {
   return (
     <header className="page-header">
       <div>
-        <h1>{title}</h1>
+        <div className="page-title-row"><h1>{title}</h1>{badge}</div>
         {subtitle && <p className="page-sub">{subtitle}</p>}
       </div>
       {actions && <div className="actions">{actions}</div>}
@@ -68,15 +71,34 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-export function Pager({ page, total, pageSize, onPage }: { page: number; total: number; pageSize: number; onPage: (p: number) => void }) {
+/** Footer row for a table card: "Showing 1–20 of 54" plus Previous/Next. */
+export function Pager({ page, total, pageSize, onPage, noun = "results" }: { page: number; total: number; pageSize: number; onPage: (p: number) => void; noun?: string }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  if (pages <= 1) return null;
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(total, page * pageSize);
   return (
-    <nav className="pager" aria-label="Pagination">
-      <button className="btn small" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
-      <span>Page {page} of {pages}</span>
-      <button className="btn small" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
-    </nav>
+    <div className="table-foot">
+      <span>Showing {from}–{to} of {total} {noun}</span>
+      {pages > 1 && (
+        <nav className="pager" aria-label="Pagination">
+          <button className="btn small" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
+          <button className="btn small" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
+        </nav>
+      )}
+    </div>
+  );
+}
+
+/** Segmented filter control; options are [value, label, count?]. */
+export function Segmented({ value, options, onChange, label }: { value: string; options: [string, string, number?][]; onChange: (v: string) => void; label: string }) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map(([v, l, c]) => (
+        <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>
+          {l}{c !== undefined && <span className="count">{c}</span>}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -91,8 +113,9 @@ export function SearchInput({ value, onChange, placeholder }: { value: string; o
 
 // ---------- Modal ----------
 export function Modal({
-  title, children, onClose, onSubmit, submitLabel, danger, busy, error,
+  title, children, onClose, onSubmit, submitLabel, danger, busy, error, cancelLabel = "Cancel",
 }: {
+  cancelLabel?: string;
   title: string;
   children: ReactNode;
   onClose: () => void;
@@ -126,7 +149,7 @@ export function Modal({
           {children}
         </div>
         <div className="modal-foot">
-          <button type="button" className="btn ghost" onClick={onClose}>Keep as is</button>
+          <button type="button" className="btn" onClick={onClose}>{cancelLabel}</button>
           <button className={`btn ${danger ? "danger" : "primary"}`} disabled={busy}>
             {busy ? "Working…" : submitLabel}
           </button>

@@ -1,22 +1,23 @@
 # B2B Order Management Platform
 
-A multi-role ordering system for a simulated wholesale distributor (**ArrowDistrib**). Client businesses browse a live catalog and place orders. Distributor staff approve and ship them. Admins manage accounts, invoices and the audit trail.
+A multi-role ordering system for a simulated wholesale distributor (**ArrowDistrib**). Businesses apply for a trade account, and once approved they browse a live catalog and place orders. Distributor staff approve and ship orders. Admins review applications and manage accounts, invoices and the audit trail.
 
 Arrowstack Full Stack Development Internship · Project 1
 
 **Stack:** FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL 16 · JWT · React 19 + TypeScript (Vite) · Docker Compose
 
-| Customer catalog | Order with dispatch progress |
+| Operations overview | Order detail |
 |---|---|
-| ![Catalog](docs/screenshots/02-catalog.png) | ![Order](docs/screenshots/06-order-staff.png) |
-| **Operations dashboard** | **Audit log** |
-| ![Dashboard](docs/screenshots/05-dashboard.png) | ![Audit log](docs/screenshots/09-audit-log.png) |
+| ![Overview](docs/screenshots/05-dashboard.png) | ![Order](docs/screenshots/06-order-staff.png) |
+| **Trade account signup** | **Application review** |
+| ![Signup](docs/screenshots/12-signup.png) | ![Applications](docs/screenshots/14-applications.png) |
 
 ## Features
 
 | Area | What's implemented |
 |---|---|
 | Roles | `ADMIN`, `STAFF`, `CUSTOMER` enforced on every API route. The UI shows only what each role can use. |
+| Signup & approval | Businesses apply for a trade account (always as `CUSTOMER`, role can't be chosen). The account is `PENDING` until an admin approves or rejects it with a reason. Pending and rejected applicants can't sign in. |
 | Catalog & stock | SKU, category, price, stock, low-stock threshold, computed `IN_STOCK / LOW_STOCK / OUT_OF_STOCK`. Stock adjustments need a reason. |
 | Cart | Per-user, merges repeat adds, live stock warnings, 20% VAT |
 | Checkout | One transaction with row locks. Stock is reserved, prices snapshotted, cart cleared. Concurrent checkouts can't oversell. |
@@ -27,7 +28,7 @@ Arrowstack Full Stack Development Internship · Project 1
 | Dashboard | Orders by status, low/out-of-stock counts, unpaid and overdue invoices |
 | Errors | One JSON error shape with field-level validation details |
 | Deployment | Dockerfiles for both services, Compose with Postgres healthcheck, migrations run on start |
-| UI | Role-aware navigation, order progress rail, confirmation dialogs, toast feedback, loading skeletons, keyboard focus states, responsive down to phone width |
+| UI | Enterprise-style layout: sidebar, top bar with breadcrumbs, order search (press `/`) and user menu; dense tables with paging; order progress stepper; confirmation dialogs; toasts; loading skeletons; keyboard focus states; responsive down to phone width |
 
 ## Quick start
 
@@ -77,19 +78,22 @@ All use the password `Password123!`. The login page also has one-click buttons f
 | Staff | staff@arrowdistrib.test |
 | Customer — Cedar Street Cafe | buyer@cedarcafe.test |
 | Customer — Northwind Hotels | buyer@northwind.test |
+| Applicant — Harbour Bakery (pending approval, can't sign in yet) | owner@harbourbakery.test |
 
 ### Try this flow
 
-1. Log in as **Cedar Cafe buyer**, add a few products, place an order.
-2. Log in as **Staff**, open the order, approve it (this issues the invoice), then ship it.
-3. Log in as **Admin**, mark the invoice paid, then open the **Audit Log**.
-4. Log in as **Northwind buyer**. You won't see Cedar's order.
+1. Click **Apply for a trade account** on the login page and submit an application. Try signing in: you'll see it's under review.
+2. Log in as **Admin**. The overview shows the pending applications. Approve yours (and reject Harbour Bakery with a reason).
+3. Sign in as your new account, or as **Cedar Cafe buyer**, add a few products and place an order.
+4. Log in as **Staff**, open the order, approve it (this issues the invoice), then ship it.
+5. Log in as **Admin**, record the payment, then open the **Audit log**.
+6. Log in as **Northwind buyer**. You won't see Cedar's order.
 
 ## Tests
 
 ```bash
 cd backend
-pytest            # 27 tests, needs the b2b_test database (or set TEST_DATABASE_URL)
+pytest            # 36 tests, needs the b2b_test database (or set TEST_DATABASE_URL)
 ```
 
 The tests run against real PostgreSQL because row locking and CHECK constraints matter here. They include a concurrency test that races two checkouts for the last units of stock.
@@ -104,6 +108,7 @@ All routes are under `/api/v1`. Full interactive docs are at `/docs`.
 
 | Method | Path | Roles |
 |---|---|---|
+| POST | `/auth/register` | public (creates a pending trade account) |
 | POST | `/auth/login` | public |
 | GET | `/auth/me` | any |
 | GET | `/products`, `/products/{id}`, `/products/categories` | any |
@@ -117,6 +122,7 @@ All routes are under `/api/v1`. Full interactive docs are at `/docs`.
 | POST | `/invoices/{id}/pay` | admin |
 | GET | `/dashboard` | staff, admin |
 | GET, POST, PATCH | `/users`, `/companies` | admin (companies list: staff too) |
+| POST | `/companies/{id}/approve`, `/companies/{id}/reject` | admin |
 | GET | `/audit-logs` | admin |
 
 ## Configuration
@@ -143,7 +149,8 @@ Set via environment variables or `backend/.env`. See `.env.example`.
 ## Limitations and next steps
 
 - No frontend unit tests (covered by the browser smoke test only).
-- JWT in `localStorage`, no refresh tokens, no login rate limiting.
+- JWT in `localStorage`, no refresh tokens, no rate limiting on login or signup.
+- No email verification or notification emails for signup decisions (applicants find out by trying to sign in).
 - Flat VAT rate. No customer-specific pricing, credit limits, partial shipments or returns.
 
 Planned for Weeks 2–4: CI (GitHub Actions), frontend unit tests, CSV product import, PDF invoices, login rate limiting, and a before/after performance check on the order list.

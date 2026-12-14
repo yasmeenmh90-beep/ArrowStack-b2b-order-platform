@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.security import decode_access_token
 from app.db import get_db
-from app.models import Role, User
+from app.models import ApprovalStatus, Role, User
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -30,8 +30,11 @@ def get_current_user(
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         raise UnauthorizedError("User not found or inactive")
-    if user.company is not None and not user.company.is_active:
-        raise UnauthorizedError("Company account is inactive")
+    company = user.company
+    if company is not None and (
+        not company.is_active or company.approval_status != ApprovalStatus.APPROVED
+    ):
+        raise UnauthorizedError("Company account is not active")
     return user
 
 

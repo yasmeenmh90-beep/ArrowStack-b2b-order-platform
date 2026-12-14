@@ -1,6 +1,7 @@
 export type Role = "ADMIN" | "STAFF" | "CUSTOMER";
 export type OrderStatus = "PENDING" | "APPROVED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
 export type InvoiceStatus = "UNPAID" | "PAID" | "VOID";
+export type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type StockStatus = "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
 
 export interface Page<T> {
@@ -25,6 +26,10 @@ export interface Company {
   tax_id: string | null;
   billing_address: string | null;
   is_active: boolean;
+  approval_status: ApprovalStatus;
+  reviewed_at: string | null;
+  rejection_reason: string | null;
+  created_at: string;
 }
 
 export interface Product {
@@ -121,4 +126,5 @@ export interface DashboardStats {
   out_of_stock_products: number;
   unpaid_invoice_total: string;
   overdue_invoices: number;
+  pending_applications: number;
 }

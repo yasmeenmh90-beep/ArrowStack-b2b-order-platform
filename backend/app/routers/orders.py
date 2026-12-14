@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.errors import NotFoundError
 from app.db import get_db
 from app.deps import admin_only, customer_only, get_current_user, staff_or_admin
-from app.models import Invoice, InvoiceStatus, Order, OrderStatus, Product, Role, User
+from app.models import ApprovalStatus, Company, Invoice, InvoiceStatus, Order, OrderStatus, Product, Role, User
 from app.schemas import (
     CheckoutRequest,
     DashboardStats,
@@ -174,5 +174,8 @@ def dashboard(db: Session = Depends(get_db), _: User = Depends(staff_or_admin)):
         ),
         overdue_invoices=db.scalar(
             select(func.count()).where(Invoice.status == InvoiceStatus.UNPAID, Invoice.due_on < date.today())
+        ),
+        pending_applications=db.scalar(
+            select(func.count()).where(Company.approval_status == ApprovalStatus.PENDING)
         ),
     )

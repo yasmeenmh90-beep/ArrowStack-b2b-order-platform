@@ -34,40 +34,11 @@ export const Icon = {
   power: (p: P) => <Svg {...p}><path d="M12 3v8M6.3 6.3a8 8 0 1011.4 0" /></Svg>,
   adjust: (p: P) => <Svg {...p}><path d="M4 8h10M18 8h2M4 16h2M10 16h10" /><circle cx="16" cy="8" r="2" /><circle cx="8" cy="16" r="2" /></Svg>,
   menu: (p: P) => <Svg {...p}><path d="M4 7h16M4 12h16M4 17h16" /></Svg>,
+  chevronDown: (p: P) => <Svg {...p}><path d="M6 9l6 6 6-6" /></Svg>,
+  chevronRight: (p: P) => <Svg {...p}><path d="M9 6l6 6-6 6" /></Svg>,
+  building: (p: P) => <Svg {...p}><path d="M4 21V5l8-2v18M12 8h8v13M8 8v.01M8 12v.01M8 16v.01M16 12v.01M16 16v.01M2 21h20" /></Svg>,
+  shield: (p: P) => <Svg {...p}><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" /><path d="M9 12l2 2 4-4" /></Svg>,
+  bolt: (p: P) => <Svg {...p}><path d="M13 3L5 14h6l-1 7 8-11h-6z" /></Svg>,
+  mail: (p: P) => <Svg {...p}><path d="M3 6h18v12H3z" /><path d="M3 7l9 6 9-6" /></Svg>,
+  user: (p: P) => <Svg {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0116 0" /></Svg>,
 };
-
-/** Category artwork for product cards — simple line drawings of the goods. */
-const CATEGORY_ART: Record<string, { tint: string; draw: React.ReactNode }> = {
-  Beverages: {
-    tint: "#F3E7D3",
-    draw: <><path d="M14 22h22l-2 18a4 4 0 01-4 3.5H20a4 4 0 01-4-3.5z" /><path d="M36 26h3a4 4 0 010 8h-4" /><path d="M20 16c0-3 3-3 3-6M26 16c0-3 3-3 3-6" /></>,
-  },
-  "Dairy & Alternatives": {
-    tint: "#E3EEF0",
-    draw: <><path d="M19 12h12v5l4 6v20H15V23l4-6z" /><path d="M15 28h20" /><path d="M19 12V8h12v4" /></>,
-  },
-  Packaging: {
-    tint: "#EDE6DA",
-    draw: <><path d="M8 18l17-7 17 7-17 7z" /><path d="M8 18v17l17 7 17-7V18" /><path d="M25 25v17M16.5 14.5l17 7" /></>,
-  },
-  Pantry: {
-    tint: "#F1E8D8",
-    draw: <><path d="M14 16h22v26H14z" /><path d="M17 10h16v6H17z" /><path d="M19 26h12M19 32h8" /></>,
-  },
-  Cleaning: {
-    tint: "#E2EEE7",
-    draw: <><path d="M18 20h12l2 5v18H16V25z" /><path d="M21 20v-6h6v6M27 14h7l2 3" /><path d="M20 32h8" /></>,
-  },
-};
-
-export function CategoryArt({ category }: { category: string | null }) {
-  const art = CATEGORY_ART[category ?? ""] ?? CATEGORY_ART.Packaging;
-  return (
-    <div className="category-art" style={{ background: art.tint }}>
-      <svg viewBox="0 0 50 50" width="64" height="64" fill="none" stroke="currentColor"
-        strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {art.draw}
-      </svg>
-    </div>
-  );
-}

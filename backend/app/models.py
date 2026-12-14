@@ -43,6 +43,12 @@ class OrderStatus(str, enum.Enum):
     CANCELLED = "CANCELLED"
 
 
+class ApprovalStatus(str, enum.Enum):
+    PENDING = "PENDING"    # applied via self-service signup, waiting for an admin
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+
+
 class InvoiceStatus(str, enum.Enum):
     UNPAID = "UNPAID"
     PAID = "PAID"
@@ -68,6 +74,16 @@ class Company(TimestampMixin, Base):
     tax_id: Mapped[str | None] = mapped_column(String(50))
     billing_address: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    # Companies created by an admin start APPROVED; self-service applications start PENDING.
+    approval_status: Mapped[ApprovalStatus] = mapped_column(
+        _enum(ApprovalStatus, "approval_status"),
+        default=ApprovalStatus.APPROVED,
+        server_default=ApprovalStatus.APPROVED.value,
+        index=True,
+        nullable=False,
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
 
     users: Mapped[list["User"]] = relationship(back_populates="company")
 

@@ -1,5 +1,9 @@
-# alembic migration check 2026-12-13T10:20:37Z
+# alembic migration check 2026-12-14T18:50:44Z
 INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, company approval status
+INFO  [alembic.runtime.migration] Running downgrade 0002 -> 0001, company approval status
 INFO  [alembic.runtime.migration] Running downgrade 0001 -> , initial schema
 INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, company approval status
 No new upgrade operations detected.
+# 0002 on existing data: pre-existing companies default to APPROVED (verified manually)

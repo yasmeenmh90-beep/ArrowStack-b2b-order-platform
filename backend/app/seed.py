@@ -9,13 +9,16 @@ from sqlalchemy import select
 
 from app.core.security import hash_password
 from app.db import SessionLocal
-from app.models import Company, Product, Role, User
+from app.models import ApprovalStatus, Company, Product, Role, User
 
 DEMO_PASSWORD = "Password123!"
 
 COMPANIES = [
     {"name": "Cedar Street Cafe", "tax_id": "FR12345678901", "billing_address": "12 Rue du Cedre, Paris"},
     {"name": "Northwind Hotels", "tax_id": "FR98765432109", "billing_address": "4 Avenue Nord, Lyon"},
+    # A self-service application waiting for admin review, so the approval flow can be demoed.
+    {"name": "Harbour Bakery", "tax_id": "FR55512345678", "billing_address": "9 Quai du Port, Marseille",
+     "approval_status": ApprovalStatus.PENDING},
 ]
 
 USERS = [
@@ -23,6 +26,7 @@ USERS = [
     {"email": "staff@arrowdistrib.test", "full_name": "Sam Staff", "role": Role.STAFF, "company": None},
     {"email": "buyer@cedarcafe.test", "full_name": "Carla Buyer", "role": Role.CUSTOMER, "company": "Cedar Street Cafe"},
     {"email": "buyer@northwind.test", "full_name": "Noah Buyer", "role": Role.CUSTOMER, "company": "Northwind Hotels"},
+    {"email": "owner@harbourbakery.test", "full_name": "Hana Owner", "role": Role.CUSTOMER, "company": "Harbour Bakery"},
 ]
 
 PRODUCTS = [

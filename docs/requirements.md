@@ -26,6 +26,7 @@ All data is simulated. No real companies, customers or payment systems are invol
 
 ### In scope (v1)
 - JWT login, three roles, role-based API and UI access
+- Self-service trade-account application with admin approval (added Week 2)
 - Client companies with one or more customer users; data isolated per company
 - Product catalog with SKU, category, price, stock quantity, low-stock threshold
 - Per-user cart with live stock checks
@@ -41,7 +42,7 @@ All data is simulated. No real companies, customers or payment systems are invol
 - Customer-specific price lists, discounts, credit limits
 - Partial shipments, back-orders, returns
 - Multi-warehouse stock
-- Self-service sign-up and password reset
+- Password reset and email verification
 
 ## 4. Inputs and outputs
 
@@ -68,6 +69,7 @@ All data is simulated. No real companies, customers or payment systems are invol
 | BR-9 | Only admins mark invoices paid; only `UNPAID` invoices can be paid. |
 | BR-10 | Every state change writes an audit entry in the same transaction as the change. |
 | BR-11 | Money is stored as `NUMERIC(12,2)` and calculated with `Decimal`, rounded half-up to cents. |
+| BR-12 | Self-service signup creates a `PENDING` company and one `CUSTOMER` user; the role is never taken from the request. Pending or rejected companies' users cannot sign in or use existing tokens. Only admins approve or reject, only once, and a rejection needs a reason. Companies created by an admin are approved immediately. |
 
 ## 6. Acceptance criteria
 
@@ -90,6 +92,8 @@ Each criterion maps to automated evidence in `backend/tests/` (see `docs/test-ev
 | AC-13 | Stock adjustments can't go negative and are audited with actor and before/after | `test_stock_adjustment_cannot_go_negative_and_is_audited` |
 | AC-14 | Migrations apply and roll back cleanly on PostgreSQL | `alembic upgrade head` / `downgrade base` / `check` (see test evidence) |
 | AC-15 | The UI supports the full customer → staff → admin flow | Browser smoke test + screenshots in `docs/screenshots/` |
+| AC-16 | A business can apply for an account; it cannot sign in until approved; duplicate email/company and weak passwords are rejected with field-level errors | `test_registration.py` |
+| AC-17 | Admin approval lets the buyer sign in and order; rejection blocks sign-in and shows the reason; staff cannot decide | `test_admin_approves_then_buyer_can_order`, `test_rejected_application_shows_reason` |
 
 ## 7. Success metrics
 

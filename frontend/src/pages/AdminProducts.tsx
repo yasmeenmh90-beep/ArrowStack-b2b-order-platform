@@ -2,7 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, money } from "../api";
 import { Icon } from "../components/icons";
-import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, SearchInput, Skeleton, useAction, useLoad, useToast } from "../components/ui";
+import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, SearchInput, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
 import type { Page, Product } from "../types";
 
 const EMPTY = { sku: "", name: "", category: "", unit_price: "", stock_qty: "0", low_stock_threshold: "10" };
@@ -25,7 +25,7 @@ export default function AdminProducts() {
 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [delta, setDelta] = useState("");
-  const [direction, setDirection] = useState<"in" | "out">("in");
+  const [direction, setDirection] = useState("in");
   const [reason, setReason] = useState("");
   const [price, setPrice] = useState("");
   const act = useAction();
@@ -46,7 +46,7 @@ export default function AdminProducts() {
         stock_qty: Number(form.stock_qty),
         low_stock_threshold: Number(form.low_stock_threshold),
       });
-      toast(`${p.sku} added to the catalog`);
+      toast(`${p.sku} added to inventory`);
       setForm(EMPTY);
       setShowForm(false);
       products.reload();
@@ -66,7 +66,7 @@ export default function AdminProducts() {
         toast(`${p.sku} price updated to ${money(price)}`);
       } else {
         await api.patch(`/products/${p.id}`, { is_active: !p.is_active });
-        toast(`${p.sku} ${p.is_active ? "hidden from" : "shown in"} the catalog`);
+        toast(`${p.sku} ${p.is_active ? "archived" : "restored"}`);
       }
       products.reload();
     }, close);
@@ -84,101 +84,104 @@ export default function AdminProducts() {
   return (
     <>
       <PageHeader
-        title="Products & stock"
-        subtitle="Every stock change needs a reason and is recorded in the audit log."
-        actions={<button className="btn primary" onClick={() => setShowForm(!showForm)}><Icon.plus size={16} /> Add product</button>}
+        title="Inventory"
+        subtitle="Products, prices and stock levels. Every stock change requires a reason and is recorded in the audit log."
+        actions={<button className="btn primary" onClick={() => { setShowForm(!showForm); create.reset(); }}><Icon.plus size={16} /> New product</button>}
       />
 
       {showForm && (
-        <form className="panel drawer" onSubmit={submitCreate}>
+        <form className="card drawer" onSubmit={submitCreate}>
           <h2>New product</h2>
+          <p className="page-sub">The SKU must be unique and can't be changed later.</p>
           <ErrorBox error={create.error} />
           <div className="form-grid">
-            <label>SKU<input required {...field("sku")} placeholder="e.g. COF-DEC-1KG" /></label>
-            <label>Name<input required {...field("name")} /></label>
+            <label>SKU<input required {...field("sku")} placeholder="COF-DEC-1KG" /></label>
+            <label>Product name<input required {...field("name")} /></label>
             <label>Category<input {...field("category")} list="cats" /></label>
-            <label>Unit price (€)<input required type="number" step="0.01" min="0" {...field("unit_price")} /></label>
+            <label>Unit price (EUR)<input required type="number" step="0.01" min="0" {...field("unit_price")} /></label>
             <label>Opening stock<input type="number" min="0" {...field("stock_qty")} /></label>
             <label>Reorder level<input type="number" min="0" {...field("low_stock_threshold")} /></label>
             <datalist id="cats">
               {["Beverages", "Dairy & Alternatives", "Packaging", "Pantry", "Cleaning"].map((c) => <option key={c} value={c} />)}
             </datalist>
             <div className="form-actions">
-              <button type="button" className="btn ghost" onClick={() => setShowForm(false)}>Discard</button>
-              <button className="btn primary" disabled={create.busy}>{create.busy ? "Adding…" : "Add product"}</button>
+              <button type="button" className="btn" onClick={() => setShowForm(false)}>Cancel</button>
+              <button className="btn primary" disabled={create.busy}>{create.busy ? "Saving…" : "Create product"}</button>
             </div>
           </div>
         </form>
       )}
 
       <div className="toolbar">
-        <SearchInput value={q} placeholder="Search by name or SKU" onChange={(v) => { setQ(v); setPage(1); }} />
-        <div className="chips" role="group" aria-label="Stock level">
-          {[["", "All"], ["IN_STOCK", "In stock"], ["LOW_STOCK", "Low stock"], ["OUT_OF_STOCK", "Out of stock"]].map(([v, l]) => (
-            <button key={v} className="chip" aria-pressed={stock === v} onClick={() => { setStock(v); setPage(1); }}>{l}</button>
-          ))}
-        </div>
+        <Segmented label="Stock level" value={stock} onChange={(v) => { setStock(v); setPage(1); }}
+          options={[["", "All"], ["IN_STOCK", "In stock"], ["LOW_STOCK", "Low stock"], ["OUT_OF_STOCK", "Out of stock"]]} />
+        <span className="spacer" />
+        <SearchInput value={q} placeholder="Search by product or SKU" onChange={(v) => { setQ(v); setPage(1); }} />
       </div>
       <ErrorBox error={products.error} />
       {products.loading && !data && <Skeleton />}
-      {data?.items.length === 0 && <Empty icon={<Icon.stock />} title="No products match" />}
-      {!!data?.items.length && (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr><th>Product</th><th>Category</th><th className="num">Price</th><th className="num">On hand</th><th>Status</th><th /></tr>
-            </thead>
-            <tbody>
-              {data.items.map((p) => (
-                <tr key={p.id} className={p.is_active ? undefined : "inactive"}>
-                  <td>
-                    <div className="cell-main">{p.name}</div>
-                    <div className="sku">{p.sku}{!p.is_active && " · hidden from catalog"}</div>
-                  </td>
-                  <td className="muted">{p.category}</td>
-                  <td className="num">{money(p.unit_price)}</td>
-                  <td className="num"><strong>{p.stock_qty}</strong><div className="cell-sub">reorder at {p.low_stock_threshold}</div></td>
-                  <td><Badge value={p.stock_status} /></td>
-                  <td>
-                    <div className="row-actions">
-                      <button className="btn small" onClick={() => open("stock", p)}><Icon.adjust size={15} /> Adjust stock</button>
-                      <button className="icon-btn" title="Change price" aria-label={`Change price of ${p.sku}`} onClick={() => open("price", p)}><Icon.edit size={16} /></button>
-                      <button className="icon-btn" title={p.is_active ? "Hide from catalog" : "Show in catalog"} aria-label={p.is_active ? `Hide ${p.sku}` : `Show ${p.sku}`} onClick={() => open("toggle", p)}><Icon.power size={16} /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {data && (
+        <div className="table-card">
+          {data.items.length === 0 ? <Empty standalone={false} icon={<Icon.stock />} title="No products match" /> : (
+            <div className="table-scroll">
+              <table className="table">
+                <thead>
+                  <tr><th>Product</th><th className="hide-sm">Category</th><th className="num">Unit price</th><th className="num">On hand</th><th className="num hide-sm">Reorder at</th><th>Status</th><th /></tr>
+                </thead>
+                <tbody>
+                  {data.items.map((p) => (
+                    <tr key={p.id} className={p.is_active ? undefined : "inactive"}>
+                      <td>
+                        <div className="cell-main">{p.name}</div>
+                        <div className="sku">{p.sku}</div>
+                      </td>
+                      <td className="muted hide-sm">{p.category}</td>
+                      <td className="num">{money(p.unit_price)}</td>
+                      <td className="num cell-main">{p.stock_qty}</td>
+                      <td className="num muted hide-sm">{p.low_stock_threshold}</td>
+                      <td>{p.is_active ? <Badge value={p.stock_status} /> : <Badge value="ARCHIVED" text="Archived" tone="grey" />}</td>
+                      <td>
+                        <div className="row-actions">
+                          <button className="btn small" onClick={() => open("stock", p)}>Adjust stock</button>
+                          <button className="icon-btn" title="Change price" aria-label={`Change price of ${p.sku}`} onClick={() => open("price", p)}><Icon.edit size={16} /></button>
+                          <button className="icon-btn" title={p.is_active ? "Archive" : "Restore"} aria-label={p.is_active ? `Archive ${p.sku}` : `Restore ${p.sku}`} onClick={() => open("toggle", p)}><Icon.power size={16} /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <Pager page={page} total={data.total} pageSize={data.page_size} onPage={setPage} noun="products" />
         </div>
       )}
-      {data && <Pager page={page} total={data.total} pageSize={data.page_size} onPage={setPage} />}
 
       {dialog && p && dialog.kind === "stock" && (
-        <Modal title={`Adjust stock: ${p.name}`} submitLabel="Save adjustment" busy={act.busy} error={act.error} onClose={close} onSubmit={submitDialog}>
-          <div className="chips" role="group" aria-label="Direction">
-            <button type="button" className="chip" aria-pressed={direction === "in"} onClick={() => setDirection("in")}>Add stock</button>
-            <button type="button" className="chip" aria-pressed={direction === "out"} onClick={() => setDirection("out")}>Remove stock</button>
+        <Modal title="Adjust stock" submitLabel="Save adjustment" busy={act.busy} error={act.error} onClose={close} onSubmit={submitDialog}>
+          <p><b>{p.name}</b> <span className="sku">{p.sku}</span></p>
+          <Segmented label="Direction" value={direction} onChange={setDirection} options={[["in", "Add stock"], ["out", "Remove stock"]]} />
+          <div className="two">
+            <label>Quantity<input type="number" min="1" step="1" required autoFocus value={delta} onChange={(e) => setDelta(e.target.value)} /></label>
+            <label>New on-hand<input readOnly value={preview} aria-invalid={preview < 0} tabIndex={-1} /></label>
           </div>
-          <label>Quantity<input type="number" min="1" step="1" required autoFocus value={delta} onChange={(e) => setDelta(e.target.value)} /></label>
           <label>
             Reason
             <input required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)}
               placeholder={direction === "in" ? "Supplier delivery" : "Damaged in storage"} />
           </label>
-          <p>On hand: <strong>{p.stock_qty}</strong> → <strong style={{ color: preview < 0 ? "var(--danger)" : undefined }}>{preview}</strong></p>
         </Modal>
       )}
       {dialog && p && dialog.kind === "price" && (
-        <Modal title={`Change price: ${p.name}`} submitLabel="Update price" busy={act.busy} error={act.error} onClose={close} onSubmit={submitDialog}>
-          <p>Existing orders keep the price they were placed at.</p>
-          <label>Unit price (€)<input type="number" min="0" step="0.01" required autoFocus value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+        <Modal title="Change unit price" submitLabel="Update price" busy={act.busy} error={act.error} onClose={close} onSubmit={submitDialog}>
+          <p><b>{p.name}</b> <span className="sku">{p.sku}</span>. Existing orders keep the price they were placed at.</p>
+          <label>Unit price (EUR)<input type="number" min="0" step="0.01" required autoFocus value={price} onChange={(e) => setPrice(e.target.value)} /></label>
         </Modal>
       )}
       {dialog && p && dialog.kind === "toggle" && (
-        <Modal title={p.is_active ? `Hide ${p.name}?` : `Show ${p.name}?`} submitLabel={p.is_active ? "Hide product" : "Show product"}
+        <Modal title={p.is_active ? `Archive ${p.name}?` : `Restore ${p.name}?`} submitLabel={p.is_active ? "Archive" : "Restore"}
           danger={p.is_active} busy={act.busy} error={act.error} onClose={close} onSubmit={submitDialog}>
-          <p>{p.is_active ? "Customers won't see it in the catalog. Past orders aren't affected." : "Customers will be able to order it again."}</p>
+          <p>{p.is_active ? "Customers will no longer see this product. Existing orders are not affected." : "The product will be available to order again."}</p>
         </Modal>
       )}
     </>

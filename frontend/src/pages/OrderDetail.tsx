@@ -6,31 +6,30 @@ import { Badge, ErrorBox, Modal, PageHeader, Skeleton, useAction, useLoad, useTo
 import type { Order, OrderStatus } from "../types";
 
 const ACTION: Record<OrderStatus, { label: string; done: string; confirm: string }> = {
-  APPROVED: { label: "Approve order", done: "approved and invoiced", confirm: "Approving reserves this order for dispatch and issues an invoice due in 30 days." },
+  APPROVED: { label: "Approve", done: "approved and invoiced", confirm: "This confirms the order for dispatch and issues an invoice due in 30 days." },
   SHIPPED: { label: "Mark as shipped", done: "marked as shipped", confirm: "Confirm the goods have left the warehouse." },
   DELIVERED: { label: "Mark as delivered", done: "marked as delivered", confirm: "Confirm the customer has received the goods." },
-  CANCELLED: { label: "Cancel order", done: "cancelled", confirm: "Reserved stock goes back on the shelf and any unpaid invoice is voided." },
+  CANCELLED: { label: "Cancel order", done: "cancelled", confirm: "Reserved stock returns to inventory and any unpaid invoice is voided. This can't be undone." },
   PENDING: { label: "Reopen", done: "reopened", confirm: "" },
 };
 
 const STEPS: { status: OrderStatus; label: string; hint: string }[] = [
   { status: "PENDING", label: "Placed", hint: "Stock reserved" },
   { status: "APPROVED", label: "Approved", hint: "Invoice issued" },
-  { status: "SHIPPED", label: "Shipped", hint: "On the way" },
+  { status: "SHIPPED", label: "Shipped", hint: "In transit" },
   { status: "DELIVERED", label: "Delivered", hint: "Received" },
 ];
 
-function DispatchRail({ status }: { status: OrderStatus }) {
+function Progress({ status }: { status: OrderStatus }) {
   const reached = STEPS.findIndex((s) => s.status === status);
   return (
-    <ol className={`rail ${status === "CANCELLED" ? "cancelled" : ""}`} aria-label="Order progress" style={{ listStyle: "none", padding: 0 }}>
+    <ol className="stepper-bar" aria-label="Order progress" style={{ listStyle: "none", margin: 0 }}>
       {STEPS.map((s, i) => {
-        const state = status === "CANCELLED" ? "" : i < reached ? "done" : i === reached ? (i === STEPS.length - 1 ? "done" : "current") : "";
+        const state = i < reached || (i === reached && i === STEPS.length - 1) ? "done" : i === reached ? "current" : "";
         return (
-          <li key={s.status} className={`rail-step ${state}`} aria-current={state === "current" ? "step" : undefined}>
-            <span className="rail-dot">{state === "done" && <Icon.check size={11} strokeWidth={3} />}</span>
-            <div className="rail-label">{s.label}</div>
-            <div className="rail-hint">{s.hint}</div>
+          <li key={s.status} className={`step ${state}`} aria-current={state === "current" ? "step" : undefined}>
+            <span className="step-dot">{state === "done" && <Icon.check size={12} strokeWidth={3} />}</span>
+            <div><div className="step-label">{s.label}</div><div className="step-hint">{s.hint}</div></div>
           </li>
         );
       })}
@@ -47,7 +46,7 @@ export default function OrderDetail() {
   const action = useAction();
 
   const o = order.data;
-  if (order.error) return <><Link to="/orders" className="back-link"><Icon.back size={16} /> Orders</Link><ErrorBox error={order.error} /></>;
+  if (order.error) return <ErrorBox error={order.error} />;
   if (!o) return <Skeleton rows={6} />;
 
   const close = () => { setPending(null); setReason(""); action.reset(); };
@@ -63,68 +62,74 @@ export default function OrderDetail() {
 
   return (
     <>
-      <Link to="/orders" className="back-link"><Icon.back size={16} /> Orders</Link>
       <PageHeader
         title={o.order_number}
-        subtitle={<>{o.company_name} · placed {fmtDate(o.created_at)}</>}
+        badge={<Badge value={o.status} />}
+        subtitle={<>{o.company_name} · Placed {fmtDate(o.created_at)} by {o.placed_by_email}</>}
         actions={<>
-          {canCancel && <button className="btn" onClick={() => setPending("CANCELLED")}>Cancel order</button>}
+          {canCancel && <button className="btn danger-outline" onClick={() => setPending("CANCELLED")}>Cancel order</button>}
           {primary.map((s) => (
             <button key={s} className="btn primary" onClick={() => setPending(s)}>
-              {s === "SHIPPED" && <Icon.truck size={16} />}{ACTION[s].label}
+              {s === "SHIPPED" ? <Icon.truck size={16} /> : <Icon.check size={16} />}{ACTION[s].label}
             </button>
           ))}
         </>}
       />
 
-      {o.status === "CANCELLED"
-        ? <div className="alert warn"><Icon.alert size={16} /><span><strong>Cancelled.</strong> {o.cancel_reason}</span></div>
-        : <DispatchRail status={o.status} />}
+      {o.status === "CANCELLED" ? (
+        <div className="alert error"><Icon.alert size={16} /><span className="grow"><b>Order cancelled.</b> {o.cancel_reason}</span></div>
+      ) : (
+        <div className="card" style={{ marginBottom: 16 }}><Progress status={o.status} /></div>
+      )}
 
       <div className="order-layout">
-        <div className="table-wrap" style={{ marginBottom: 0 }}>
-          <table className="table">
-            <thead>
-              <tr><th>Product</th><th className="num">Unit price</th><th className="num">Qty</th><th className="num">Line total</th></tr>
-            </thead>
-            <tbody>
-              {o.items.map((i) => (
-                <tr key={i.id}>
-                  <td><div className="cell-main">{i.product_name}</div><div className="sku">{i.sku}</div></td>
-                  <td className="num">{money(i.unit_price)}</td>
-                  <td className="num">{i.quantity}</td>
-                  <td className="num cell-main">{money(i.line_total)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr><td colSpan={3} className="num muted">Subtotal</td><td className="num">{money(o.subtotal)}</td></tr>
-              <tr><td colSpan={3} className="num muted">VAT</td><td className="num">{money(o.tax_amount)}</td></tr>
-              <tr className="grand"><td colSpan={3} className="num">Total</td><td className="num">{money(o.total)}</td></tr>
-            </tfoot>
-          </table>
+        <div className="table-card" style={{ marginBottom: 0 }}>
+          <div className="section-head"><h2>Line items</h2><span className="muted small">{o.items.length} products</span></div>
+          <div className="table-scroll">
+            <table className="table">
+              <thead>
+                <tr><th>Product</th><th className="num">Unit price</th><th className="num">Qty</th><th className="num">Amount</th></tr>
+              </thead>
+              <tbody>
+                {o.items.map((i) => (
+                  <tr key={i.id}>
+                    <td><div className="cell-main">{i.product_name}</div><div className="sku">{i.sku}</div></td>
+                    <td className="num">{money(i.unit_price)}</td>
+                    <td className="num">{i.quantity}</td>
+                    <td className="num cell-main">{money(i.line_total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr><td colSpan={3} className="num muted">Subtotal</td><td className="num">{money(o.subtotal)}</td></tr>
+                <tr><td colSpan={3} className="num muted">VAT (20%)</td><td className="num">{money(o.tax_amount)}</td></tr>
+                <tr className="grand"><td colSpan={3} className="num">Total</td><td className="num">{money(o.total)}</td></tr>
+              </tfoot>
+            </table>
+          </div>
         </div>
 
-        <aside className="panel panel-pad">
-          <h2 style={{ marginBottom: 6 }}>Details</h2>
+        <aside className="card card-pad">
+          <h2 style={{ marginBottom: 6 }}>Order details</h2>
           <div className="facts">
-            <div className="fact"><span>Status</span><span><Badge value={o.status} /></span></div>
             <div className="fact"><span>Customer</span><span>{o.company_name}</span></div>
             <div className="fact"><span>Placed by</span><span>{o.placed_by_email}</span></div>
-            <div className="fact"><span>Last update</span><span>{fmtDate(o.updated_at)}</span></div>
+            <div className="fact"><span>Placed on</span><span>{fmtDate(o.created_at)}</span></div>
+            <div className="fact"><span>Last updated</span><span>{fmtDate(o.updated_at)}</span></div>
             <div className="fact">
               <span>Invoice</span>
-              <span>{o.invoice_id ? <Link to={`/invoices?highlight=${o.invoice_id}`}>View invoice</Link> : <span className="muted">After approval</span>}</span>
+              <span>{o.invoice_id ? <Link to={`/invoices?highlight=${o.invoice_id}`}>View invoice</Link> : <span className="muted">Issued on approval</span>}</span>
             </div>
           </div>
-          {o.notes && <div className="alert info" style={{ marginTop: 14, marginBottom: 0 }}><span><strong>Notes:</strong> {o.notes}</span></div>}
+          {o.notes && <div className="alert info" style={{ marginTop: 14, marginBottom: 0 }}><span className="grow"><b>Customer note:</b> {o.notes}</span></div>}
         </aside>
       </div>
 
       {pending && (
         <Modal
-          title={`${ACTION[pending].label}?`}
+          title={pending === "CANCELLED" ? `Cancel ${o.order_number}?` : `${ACTION[pending].label}: ${o.order_number}`}
           submitLabel={ACTION[pending].label}
+          cancelLabel={pending === "CANCELLED" ? "Keep order" : "Cancel"}
           danger={pending === "CANCELLED"}
           busy={action.busy}
           error={action.error}
@@ -134,7 +139,7 @@ export default function OrderDetail() {
           <p>{ACTION[pending].confirm}</p>
           {pending === "CANCELLED" && (
             <label>
-              Reason <span className="hint">Shown to the customer and kept in the audit log</span>
+              Reason <span className="hint">Visible to the customer and recorded in the audit log</span>
               <textarea required autoFocus value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
             </label>
           )}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, fmtDate } from "../api";
 import { Icon } from "../components/icons";
-import { Empty, ErrorBox, PageHeader, Pager, Skeleton, useLoad } from "../components/ui";
+import { Empty, ErrorBox, PageHeader, Pager, Segmented, Skeleton, useLoad } from "../components/ui";
 import type { AuditLog as Entry, Page } from "../types";
 
 const ACTION_TEXT: Record<string, string> = {
@@ -19,10 +19,13 @@ const ACTION_TEXT: Record<string, string> = {
   "user.updated": "Edited user",
   "company.created": "Added company",
   "company.updated": "Edited company",
+  "company.registered": "Applied for trade account",
+  "company.approved": "Approved trade account",
+  "company.rejected": "Rejected trade account",
 };
 
 const FILTERS: [string, string][] = [
-  ["", "Everything"], ["order", "Orders"], ["invoice", "Invoices"], ["product", "Stock & products"], ["user", "Accounts"],
+  ["", "All activity"], ["order", "Orders"], ["invoice", "Invoices"], ["product", "Inventory"], ["company", "Customers"], ["user", "Users"],
 ];
 
 /** Turn the JSON details into short, readable facts. */
@@ -59,20 +62,17 @@ export default function AuditLog() {
     <>
       <PageHeader
         title="Audit log"
-        subtitle="Who changed what, and when. Each entry is saved in the same transaction as the change, so the log can't drift from the data."
+        subtitle="Who changed what, and when. Each entry is written in the same database transaction as the change it records."
       />
       <div className="toolbar">
-        <div className="chips" role="group" aria-label="Filter">
-          {FILTERS.map(([v, l]) => (
-            <button key={v} className="chip" aria-pressed={entity === v} onClick={() => { setEntity(v); setPage(1); }}>{l}</button>
-          ))}
-        </div>
+        <Segmented label="Filter" value={entity} options={FILTERS} onChange={(v) => { setEntity(v); setPage(1); }} />
       </div>
       <ErrorBox error={logs.error} />
       {logs.loading && !data && <Skeleton rows={8} />}
-      {data?.items.length === 0 && <Empty icon={<Icon.audit />} title="Nothing recorded yet" />}
-      {!!data?.items.length && (
-        <div className="table-wrap">
+      {data && (
+        <div className="table-card">
+          {data.items.length === 0 ? <Empty standalone={false} icon={<Icon.audit />} title="No activity recorded" /> : (
+          <div className="table-scroll">
           <table className="table">
             <thead><tr><th>When</th><th>Who</th><th>What happened</th><th>Details</th></tr></thead>
             <tbody>
@@ -97,9 +97,11 @@ export default function AuditLog() {
               ))}
             </tbody>
           </table>
+          </div>
+          )}
+          <Pager page={page} total={data.total} pageSize={data.page_size} onPage={setPage} noun="events" />
         </div>
       )}
-      {data && <Pager page={page} total={data.total} pageSize={data.page_size} onPage={setPage} />}
     </>
   );
 }

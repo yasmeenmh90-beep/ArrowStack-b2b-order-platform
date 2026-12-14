@@ -22,6 +22,9 @@ Dated record of progress, as required by the submission rules. Add an entry each
 - Redesigned the frontend (D-13): new visual identity, order progress rail, dashboard with order pipeline and reorder list, catalog cards with quantity steppers, cart count in sidebar, toast notifications, readable audit log, mobile menu.
 - Replaced all browser `prompt()` / `confirm()` dialogs with proper modal dialogs (stock adjustment with before/after preview, price change, hide/show product, cancel with reason, record payment).
 - Updated and re-ran the browser smoke test against the new UI: passes, no console errors. Backend unchanged; 27 tests still pass.
+- Added self-service trade-account signup with admin approval (D-14, D-15): migration 0002, `POST /auth/register`, approve/reject endpoints, sign-in blocked while pending or rejected, pending count on the overview. 9 new tests (36 total).
+- Reworked the UI into an enterprise SaaS layout on request (D-16): top bar with breadcrumbs, order search and user menu; catalog as a quick-order table; signup page; applications review tab.
+- Browser smoke test extended to cover signup → pending → approve/reject → sign in. Found and fixed during review: mobile menu button visible on desktop, a CSS class clash on the sidebar badge, and audit-log copy that over-claimed "tamper-evident".
 
 ## Week 3 — Advanced work, testing, refinement
 _To fill in._

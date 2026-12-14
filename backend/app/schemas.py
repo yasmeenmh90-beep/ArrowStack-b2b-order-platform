@@ -4,7 +4,7 @@ from typing import Annotated, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from app.models import InvoiceStatus, OrderStatus, Role
+from app.models import ApprovalStatus, InvoiceStatus, OrderStatus, Role
 
 T = TypeVar("T")
 
@@ -28,6 +28,41 @@ class LoginRequest(BaseModel):
     # EmailStr's deliverability rules (which reject reserved TLDs like .test).
     email: str = Field(min_length=3, max_length=255, pattern=r"^[^@\s]+@[^@\s]+$")
     password: str = Field(min_length=1, max_length=128)
+
+
+class RegisterRequest(BaseModel):
+    """Self-service application for a trade (customer) account.
+    The role is never accepted from the client: applicants are always CUSTOMER."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    company_name: str = Field(min_length=2, max_length=200)
+    tax_id: str | None = Field(default=None, max_length=50)
+    billing_address: str | None = Field(default=None, max_length=1000)
+    full_name: str = Field(min_length=2, max_length=200)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("company_name", "full_name")
+    @classmethod
+    def strip(cls, v: str) -> str:
+        v = v.strip()
+        if len(v) < 2:
+            raise ValueError("must be at least 2 characters")
+        return v
+
+    @field_validator("password")
+    @classmethod
+    def strong_enough(cls, v: str) -> str:
+        if not any(c.isalpha() for c in v) or not any(c.isdigit() for c in v):
+            raise ValueError("must contain at least one letter and one number")
+        return v
+
+
+class RegisterResponse(BaseModel):
+    message: str
+    company_id: int
+    approval_status: ApprovalStatus
 
 
 class TokenResponse(BaseModel):
@@ -56,6 +91,14 @@ class CompanyOut(ORMModel):
     tax_id: str | None
     billing_address: str | None
     is_active: bool
+    approval_status: ApprovalStatus
+    reviewed_at: datetime | None
+    rejection_reason: str | None
+    created_at: datetime
+
+
+class CompanyReject(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
 
 
 # ---------- Users ----------
@@ -242,6 +285,7 @@ class DashboardStats(BaseModel):
     out_of_stock_products: int
     unpaid_invoice_total: Decimal
     overdue_invoices: int
+    pending_applications: int
 
 
 TokenResponse.model_rebuild()

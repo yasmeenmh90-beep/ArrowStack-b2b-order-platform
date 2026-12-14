@@ -1,5 +1,7 @@
 """Admin-only management of client companies and user accounts."""
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -8,8 +10,16 @@ from app.core.errors import BusinessRuleError, ConflictError, NotFoundError
 from app.core.security import hash_password
 from app.db import get_db
 from app.deps import admin_only, staff_or_admin
-from app.models import Company, Role, User
-from app.schemas import CompanyCreate, CompanyOut, CompanyUpdate, UserCreate, UserOut, UserUpdate
+from app.models import ApprovalStatus, Company, Role, User
+from app.schemas import (
+    CompanyCreate,
+    CompanyOut,
+    CompanyReject,
+    CompanyUpdate,
+    UserCreate,
+    UserOut,
+    UserUpdate,
+)
 from app.services import audit
 
 router = APIRouter(tags=["admin"])
@@ -17,8 +27,50 @@ router = APIRouter(tags=["admin"])
 
 # ---------- Companies ----------
 @router.get("/companies", response_model=list[CompanyOut])
-def list_companies(db: Session = Depends(get_db), _: User = Depends(staff_or_admin)):
-    return db.scalars(select(Company).order_by(Company.name)).all()
+def list_companies(
+    approval_status: ApprovalStatus | None = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(staff_or_admin),
+):
+    stmt = select(Company).order_by(Company.name)
+    if approval_status:
+        stmt = stmt.where(Company.approval_status == approval_status)
+    return db.scalars(stmt).all()
+
+
+def _pending_company(db: Session, company_id: int) -> Company:
+    company = db.get(Company, company_id)
+    if company is None:
+        raise NotFoundError("Company not found")
+    if company.approval_status != ApprovalStatus.PENDING:
+        raise BusinessRuleError(
+            f"Only pending applications can be reviewed (this one is {company.approval_status.value})"
+        )
+    return company
+
+
+@router.post("/companies/{company_id}/approve", response_model=CompanyOut)
+def approve_company(company_id: int, db: Session = Depends(get_db), admin: User = Depends(admin_only)):
+    company = _pending_company(db, company_id)
+    company.approval_status = ApprovalStatus.APPROVED
+    company.reviewed_at = datetime.now(timezone.utc)
+    audit.record(db, admin, "company.approved", "company", company.id, {"company": company.name})
+    db.commit()
+    return company
+
+
+@router.post("/companies/{company_id}/reject", response_model=CompanyOut)
+def reject_company(
+    company_id: int, body: CompanyReject, db: Session = Depends(get_db), admin: User = Depends(admin_only)
+):
+    company = _pending_company(db, company_id)
+    company.approval_status = ApprovalStatus.REJECTED
+    company.reviewed_at = datetime.now(timezone.utc)
+    company.rejection_reason = body.reason.strip()
+    audit.record(db, admin, "company.rejected", "company", company.id,
+                 {"company": company.name, "reason": company.rejection_reason})
+    db.commit()
+    return company
 
 
 @router.post("/companies", response_model=CompanyOut, status_code=201)

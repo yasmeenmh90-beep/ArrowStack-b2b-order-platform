@@ -36,6 +36,16 @@ class UnauthorizedError(AppError):
     code = "unauthorized"
 
 
+class AccountPendingError(AppError):
+    status_code = 403
+    code = "account_pending"
+
+
+class AccountRejectedError(AppError):
+    status_code = 403
+    code = "account_rejected"
+
+
 class BusinessRuleError(AppError):
     status_code = 422
     code = "business_rule_violation"

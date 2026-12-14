@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, money } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
-import { Badge, Empty, ErrorBox, Modal, PageHeader, Skeleton, useAction, useLoad, useToast } from "../components/ui";
+import { Badge, Empty, ErrorBox, Modal, PageHeader, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
 import type { Invoice } from "../types";
 
 const fmtDay = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -14,70 +14,75 @@ export default function Invoices() {
   const [params] = useSearchParams();
   const highlight = Number(params.get("highlight"));
   const [status, setStatus] = useState(params.get("status") ?? "");
-  const invoices = useLoad(() => api.get<Invoice[]>(`/invoices${status ? `?status=${status}` : ""}`), [status]);
+  // Load everything once and filter locally so the counts stay accurate.
+  const invoices = useLoad(() => api.get<Invoice[]>("/invoices"), []);
   const [paying, setPaying] = useState<Invoice | null>(null);
   const action = useAction();
   const isAdmin = hasRole("ADMIN");
   const internal = hasRole("ADMIN", "STAFF");
 
-  const outstanding = invoices.data?.filter((i) => i.status === "UNPAID").reduce((s, i) => s + Number(i.amount), 0) ?? 0;
+  const all = invoices.data ?? [];
+  const n = (s: string) => all.filter((i) => i.status === s).length;
+  const rows = status ? all.filter((i) => i.status === status) : all;
+  const outstanding = all.filter((i) => i.status === "UNPAID").reduce((s, i) => s + Number(i.amount), 0);
+  const overdue = all.filter((i) => i.is_overdue).length;
 
   return (
     <>
-      <PageHeader
-        title="Invoices"
-        subtitle={invoices.data ? <>Outstanding: <strong>{money(outstanding)}</strong>. Payment terms are 30 days.</> : undefined}
-      />
-      <div className="toolbar">
-        <div className="chips" role="group" aria-label="Status">
-          {[["", "All"], ["UNPAID", "Unpaid"], ["PAID", "Paid"], ["VOID", "Void"]].map(([v, l]) => (
-            <button key={v} className="chip" aria-pressed={status === v} onClick={() => setStatus(v)}>{l}</button>
-          ))}
+      <PageHeader title="Invoices" subtitle="Invoices are issued automatically when an order is approved. Payment terms: 30 days." />
+      {invoices.data && (
+        <div className="stats" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
+          <div className="stat"><div className="stat-label">Outstanding</div><div className="stat-value">{money(outstanding)}</div><div className="stat-foot">{n("UNPAID")} unpaid invoices</div></div>
+          <div className={`stat ${overdue ? "bad" : ""}`}><div className="stat-label">Overdue</div><div className="stat-value">{overdue}</div><div className="stat-foot">Past the due date</div></div>
+          <div className="stat"><div className="stat-label">Paid</div><div className="stat-value">{n("PAID")}</div><div className="stat-foot">All time</div></div>
         </div>
+      )}
+      <div className="toolbar">
+        <Segmented label="Status" value={status} onChange={setStatus}
+          options={[["", "All", all.length], ["UNPAID", "Unpaid", n("UNPAID")], ["PAID", "Paid", n("PAID")], ["VOID", "Void", n("VOID")]]} />
       </div>
       <ErrorBox error={invoices.error} />
       {invoices.loading && !invoices.data && <Skeleton />}
-      {invoices.data?.length === 0 && (
-        <Empty icon={<Icon.invoice />} title="No invoices yet">
-          An invoice is issued automatically when an order is approved.
-        </Empty>
-      )}
-      {!!invoices.data?.length && (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Invoice</th>{internal && <th>Customer</th>}<th>Issued</th><th>Due</th>
-                <th>Status</th><th className="num">Amount</th>{isAdmin && <th />}
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.data.map((inv) => (
-                <tr key={inv.id} className={inv.id === highlight ? "highlight" : undefined}>
-                  <td>
-                    <div className="cell-main">{inv.invoice_number}</div>
-                    <div className="cell-sub">for <Link to={`/orders/${inv.order_id}`}>{inv.order_number}</Link></div>
-                  </td>
-                  {internal && <td>{inv.company_name}</td>}
-                  <td className="muted">{fmtDay(inv.issued_on)}</td>
-                  <td className={inv.is_overdue ? "" : "muted"}>{fmtDay(inv.due_on)}</td>
-                  <td><Badge value={inv.is_overdue ? "OVERDUE" : inv.status} /></td>
-                  <td className="num cell-main">{money(inv.amount)}</td>
-                  {isAdmin && (
-                    <td className="num">
-                      {inv.status === "UNPAID" && <button className="btn small" onClick={() => setPaying(inv)}>Record payment</button>}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {invoices.data && (
+        <div className="table-card">
+          {rows.length === 0 ? (
+            <Empty standalone={false} icon={<Icon.invoice />} title="No invoices">Invoices appear here once an order is approved.</Empty>
+          ) : (
+            <div className="table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Invoice</th><th>Order</th>{internal && <th>Customer</th>}<th className="hide-sm">Issued</th><th>Due</th>
+                    <th>Status</th><th className="num">Amount</th>{isAdmin && <th />}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((inv) => (
+                    <tr key={inv.id} className={inv.id === highlight ? "highlight" : undefined}>
+                      <td className="cell-main">{inv.invoice_number}</td>
+                      <td><Link to={`/orders/${inv.order_id}`}>{inv.order_number}</Link></td>
+                      {internal && <td>{inv.company_name}</td>}
+                      <td className="muted hide-sm">{fmtDay(inv.issued_on)}</td>
+                      <td className={inv.is_overdue ? "" : "muted"}>{fmtDay(inv.due_on)}</td>
+                      <td><Badge value={inv.is_overdue ? "OVERDUE" : inv.status} /></td>
+                      <td className="num cell-main">{money(inv.amount)}</td>
+                      {isAdmin && (
+                        <td className="num">
+                          {inv.status === "UNPAID" && <button className="btn small" onClick={() => setPaying(inv)}>Record payment</button>}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
       {paying && (
         <Modal
-          title={`Record payment for ${paying.invoice_number}?`}
+          title={`Record payment for ${paying.invoice_number}`}
           submitLabel="Record payment"
           busy={action.busy}
           error={action.error}
@@ -88,7 +93,7 @@ export default function Invoices() {
             invoices.reload();
           }, () => setPaying(null))}
         >
-          <p>{paying.company_name} paid <strong>{money(paying.amount)}</strong>. This can't be undone from the app.</p>
+          <p>Confirm that <b>{paying.company_name}</b> has paid <b>{money(paying.amount)}</b>. The invoice will be marked as paid.</p>
         </Modal>
       )}
     </>

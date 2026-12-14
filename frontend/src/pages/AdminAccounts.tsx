@@ -1,25 +1,36 @@
 import { useState, type FormEvent } from "react";
-import { api } from "../api";
+import { useSearchParams } from "react-router-dom";
+import { api, fmtDate } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
-import { Badge, ErrorBox, PageHeader, Skeleton, initials, useAction, useLoad, useToast } from "../components/ui";
+import { Badge, Empty, ErrorBox, Modal, PageHeader, Segmented, Skeleton, initials, useAction, useLoad, useToast } from "../components/ui";
 import type { Company, Role, User } from "../types";
 
 const EMPTY_USER = { email: "", full_name: "", password: "", role: "CUSTOMER" as Role, company_id: "" };
-const ROLE_TEXT: Record<Role, string> = { ADMIN: "Administrator", STAFF: "Operations", CUSTOMER: "Buyer" };
+type Tab = "applications" | "companies" | "users";
 
 export default function AdminAccounts() {
   const { user: me } = useAuth();
   const toast = useToast();
+  const [params] = useSearchParams();
   const users = useLoad(() => api.get<User[]>("/users"), []);
   const companies = useLoad(() => api.get<Company[]>("/companies"), []);
-  const [tab, setTab] = useState<"users" | "companies">("users");
+  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) ?? "companies");
   const [showForm, setShowForm] = useState(false);
   const [uf, setUf] = useState(EMPTY_USER);
   const [cf, setCf] = useState({ name: "", tax_id: "" });
+  const [reviewing, setReviewing] = useState<{ company: Company; decision: "approve" | "reject" } | null>(null);
+  const [reason, setReason] = useState("");
   const action = useAction();
+  const review = useAction();
 
-  const companyById = new Map(companies.data?.map((c) => [c.id, c.name]));
+  const all = companies.data ?? [];
+  const applications = all.filter((c) => c.approval_status === "PENDING");
+  const customers = all.filter((c) => c.approval_status !== "PENDING");
+  const companyById = new Map(all.map((c) => [c.id, c.name]));
+  const buyersOf = (cid: number) => users.data?.filter((u) => u.company_id === cid) ?? [];
+
+  const switchTab = (t: string) => { setTab(t as Tab); setShowForm(false); action.reset(); };
 
   const createUser = (e: FormEvent) => {
     e.preventDefault();
@@ -50,70 +61,168 @@ export default function AdminAccounts() {
       reload();
     });
 
+  const decide = () => {
+    if (!reviewing) return;
+    const { company, decision } = reviewing;
+    review.run(async () => {
+      await api.post(`/companies/${company.id}/${decision}`, decision === "reject" ? { reason } : undefined);
+      toast(decision === "approve" ? `${company.name} approved — they can now sign in` : `${company.name} application rejected`);
+      companies.reload();
+    }, () => { setReviewing(null); setReason(""); });
+  };
+
+  const companyStatus = (c: Company) =>
+    c.approval_status === "REJECTED" ? <Badge value="REJECTED" text="Rejected" tone="red" />
+      : c.is_active ? <Badge value="ACTIVE" text="Active" tone="green" />
+      : <Badge value="INACTIVE" text="Deactivated" tone="grey" />;
+
   return (
     <>
       <PageHeader
-        title="Users & companies"
-        subtitle="Buyers belong to a customer company and only see that company's orders."
-        actions={<button className="btn primary" onClick={() => { setShowForm(!showForm); action.reset(); }}>
-          <Icon.plus size={16} /> {tab === "users" ? "Add user" : "Add company"}
-        </button>}
+        title="Customers & users"
+        subtitle="Review trade account applications, manage customer companies and staff access."
+        actions={tab !== "applications" && (
+          <button className="btn primary" onClick={() => { setShowForm(!showForm); action.reset(); }}>
+            <Icon.plus size={16} /> {tab === "users" ? "Invite user" : "New customer"}
+          </button>
+        )}
       />
-      <div className="tabs" role="tablist">
-        <button className="tab" role="tab" aria-selected={tab === "users"} onClick={() => { setTab("users"); setShowForm(false); }}>
-          Users<span className="count">{users.data?.length ?? ""}</span>
-        </button>
-        <button className="tab" role="tab" aria-selected={tab === "companies"} onClick={() => { setTab("companies"); setShowForm(false); }}>
-          Customer companies<span className="count">{companies.data?.length ?? ""}</span>
-        </button>
+      <div className="toolbar">
+        <Segmented label="Section" value={tab} onChange={switchTab} options={[
+          ["applications", "Applications", applications.length],
+          ["companies", "Customers", customers.length],
+          ["users", "Users", users.data?.length ?? 0],
+        ]} />
       </div>
       <ErrorBox error={action.error ?? users.error ?? companies.error} />
+      {!companies.data && <Skeleton />}
 
-      {tab === "users" && (
+      {/* ---------- Applications ---------- */}
+      {companies.data && tab === "applications" && (
+        <div className="table-card">
+          {applications.length === 0 ? (
+            <Empty standalone={false} icon={<Icon.check />} title="No pending applications">New trade account applications from the signup page appear here.</Empty>
+          ) : (
+            <div className="table-scroll">
+              <table className="table">
+                <thead><tr><th>Business</th><th>Applicant</th><th className="hide-sm">VAT number</th><th className="hide-sm">Applied</th><th /></tr></thead>
+                <tbody>
+                  {applications.map((c) => {
+                    const applicant = buyersOf(c.id)[0];
+                    return (
+                      <tr key={c.id}>
+                        <td><div className="cell-main">{c.name}</div>{c.billing_address && <div className="cell-sub">{c.billing_address}</div>}</td>
+                        <td>{applicant ? <><div>{applicant.full_name}</div><div className="cell-sub">{applicant.email}</div></> : "—"}</td>
+                        <td className="muted hide-sm">{c.tax_id ?? "—"}</td>
+                        <td className="muted hide-sm nowrap">{fmtDate(c.created_at)}</td>
+                        <td>
+                          <div className="row-actions">
+                            <button className="btn small danger-outline" onClick={() => { setReviewing({ company: c, decision: "reject" }); review.reset(); }}>Reject</button>
+                            <button className="btn small primary" onClick={() => { setReviewing({ company: c, decision: "approve" }); review.reset(); }}>Approve</button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ---------- Customers ---------- */}
+      {companies.data && tab === "companies" && (
         <>
           {showForm && (
-            <form className="panel drawer" onSubmit={createUser}>
-              <h2>New user</h2>
+            <form className="card drawer" onSubmit={createCompany}>
+              <h2>New customer</h2>
+              <p className="page-sub">Customers created here are approved immediately.</p>
+              <div className="form-grid">
+                <label>Company name<input required minLength={2} value={cf.name} onChange={(e) => setCf({ ...cf, name: e.target.value })} /></label>
+                <label>VAT number <span className="hint">Optional</span><input value={cf.tax_id} onChange={(e) => setCf({ ...cf, tax_id: e.target.value })} /></label>
+                <div className="form-actions">
+                  <button type="button" className="btn" onClick={() => setShowForm(false)}>Cancel</button>
+                  <button className="btn primary" disabled={action.busy}>Create customer</button>
+                </div>
+              </div>
+            </form>
+          )}
+          <div className="table-card">
+            <div className="table-scroll">
+              <table className="table">
+                <thead><tr><th>Company</th><th className="hide-sm">VAT number</th><th className="num">Buyers</th><th>Status</th><th /></tr></thead>
+                <tbody>
+                  {customers.map((c) => (
+                    <tr key={c.id} className={c.is_active && c.approval_status === "APPROVED" ? undefined : "inactive"}>
+                      <td><div className="cell-main">{c.name}</div>{c.rejection_reason ? <div className="cell-sub">Rejected: {c.rejection_reason}</div> : c.billing_address && <div className="cell-sub">{c.billing_address}</div>}</td>
+                      <td className="muted hide-sm">{c.tax_id ?? "—"}</td>
+                      <td className="num">{buyersOf(c.id).length}</td>
+                      <td>{companyStatus(c)}</td>
+                      <td className="num">
+                        {c.approval_status === "APPROVED" && (
+                          <button className="btn small ghost" disabled={action.busy}
+                            onClick={() => toggle(`/companies/${c.id}`, c.is_active, c.name, companies.reload)}>
+                            {c.is_active ? "Deactivate" : "Reactivate"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ---------- Users ---------- */}
+      {users.data && companies.data && tab === "users" && (
+        <>
+          {showForm && (
+            <form className="card drawer" onSubmit={createUser}>
+              <h2>Invite user</h2>
+              <p className="page-sub">Share the temporary password with the user securely.</p>
               <div className="form-grid">
                 <label>Full name<input required value={uf.full_name} onChange={(e) => setUf({ ...uf, full_name: e.target.value })} /></label>
                 <label>Email<input type="email" required value={uf.email} onChange={(e) => setUf({ ...uf, email: e.target.value })} /></label>
                 <label>Temporary password<input type="password" required minLength={8} value={uf.password} onChange={(e) => setUf({ ...uf, password: e.target.value })} /></label>
                 <label>Role
                   <select value={uf.role} onChange={(e) => setUf({ ...uf, role: e.target.value as Role })}>
-                    <option value="CUSTOMER">Buyer (customer)</option><option value="STAFF">Operations staff</option><option value="ADMIN">Administrator</option>
+                    <option value="CUSTOMER">Buyer</option><option value="STAFF">Operations staff</option><option value="ADMIN">Administrator</option>
                   </select>
                 </label>
                 {uf.role === "CUSTOMER" && (
                   <label>Company
                     <select required value={uf.company_id} onChange={(e) => setUf({ ...uf, company_id: e.target.value })}>
-                      <option value="">Choose a company</option>
-                      {companies.data?.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      <option value="">Select a company</option>
+                      {customers.filter((c) => c.is_active && c.approval_status === "APPROVED").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </select>
                   </label>
                 )}
                 <div className="form-actions">
-                  <button type="button" className="btn ghost" onClick={() => setShowForm(false)}>Discard</button>
-                  <button className="btn primary" disabled={action.busy}>Create account</button>
+                  <button type="button" className="btn" onClick={() => setShowForm(false)}>Cancel</button>
+                  <button className="btn primary" disabled={action.busy}>Create user</button>
                 </div>
               </div>
             </form>
           )}
-          {!users.data ? <Skeleton /> : (
-            <div className="table-wrap">
+          <div className="table-card">
+            <div className="table-scroll">
               <table className="table">
-                <thead><tr><th>Person</th><th>Role</th><th>Company</th><th>Status</th><th /></tr></thead>
+                <thead><tr><th>Name</th><th>Role</th><th className="hide-sm">Organisation</th><th>Status</th><th /></tr></thead>
                 <tbody>
                   {users.data.map((u) => (
                     <tr key={u.id} className={u.is_active ? undefined : "inactive"}>
                       <td>
                         <div className="person">
-                          <div className="avatar">{initials(u.full_name)}</div>
+                          <span className="avatar">{initials(u.full_name)}</span>
                           <div><div className="cell-main">{u.full_name}{u.id === me?.id && <span className="muted"> (you)</span>}</div><div className="cell-sub">{u.email}</div></div>
                         </div>
                       </td>
-                      <td><Badge value={u.role} /> <span className="muted small">{ROLE_TEXT[u.role]}</span></td>
-                      <td>{u.company_id ? companyById.get(u.company_id) : <span className="muted">ArrowDistrib</span>}</td>
-                      <td>{u.is_active ? "Active" : "Deactivated"}</td>
+                      <td><Badge value={u.role} /></td>
+                      <td className="hide-sm">{u.company_id ? companyById.get(u.company_id) : <span className="muted">ArrowDistrib</span>}</td>
+                      <td>{u.is_active ? <Badge value="ACTIVE" text="Active" tone="green" /> : <Badge value="INACTIVE" text="Deactivated" tone="grey" />}</td>
                       <td className="num">
                         {u.id !== me?.id && (
                           <button className="btn small ghost" disabled={action.busy}
@@ -127,49 +236,29 @@ export default function AdminAccounts() {
                 </tbody>
               </table>
             </div>
-          )}
+          </div>
         </>
       )}
 
-      {tab === "companies" && (
-        <>
-          {showForm && (
-            <form className="panel drawer" onSubmit={createCompany}>
-              <h2>New customer company</h2>
-              <div className="form-grid">
-                <label>Company name<input required minLength={2} value={cf.name} onChange={(e) => setCf({ ...cf, name: e.target.value })} /></label>
-                <label>VAT number <span className="hint">Optional</span><input value={cf.tax_id} onChange={(e) => setCf({ ...cf, tax_id: e.target.value })} /></label>
-                <div className="form-actions">
-                  <button type="button" className="btn ghost" onClick={() => setShowForm(false)}>Discard</button>
-                  <button className="btn primary" disabled={action.busy}>Add company</button>
-                </div>
-              </div>
-            </form>
+      {reviewing && (
+        <Modal
+          title={reviewing.decision === "approve" ? `Approve ${reviewing.company.name}?` : `Reject ${reviewing.company.name}?`}
+          submitLabel={reviewing.decision === "approve" ? "Approve account" : "Reject application"}
+          danger={reviewing.decision === "reject"}
+          busy={review.busy}
+          error={review.error}
+          onClose={() => { setReviewing(null); setReason(""); }}
+          onSubmit={decide}
+        >
+          {reviewing.decision === "approve" ? (
+            <p>The applicant can sign in and place orders straight away. You can deactivate the account later if needed.</p>
+          ) : (
+            <>
+              <p>The applicant won't be able to sign in. They'll see the reason below when they try.</p>
+              <label>Reason<textarea required minLength={3} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Outside our delivery area" /></label>
+            </>
           )}
-          {!companies.data ? <Skeleton /> : (
-            <div className="table-wrap">
-              <table className="table">
-                <thead><tr><th>Company</th><th>VAT number</th><th>Buyers</th><th>Status</th><th /></tr></thead>
-                <tbody>
-                  {companies.data.map((c) => (
-                    <tr key={c.id} className={c.is_active ? undefined : "inactive"}>
-                      <td><div className="cell-main">{c.name}</div>{c.billing_address && <div className="cell-sub">{c.billing_address}</div>}</td>
-                      <td className="muted">{c.tax_id ?? "—"}</td>
-                      <td>{users.data?.filter((u) => u.company_id === c.id).length ?? 0}</td>
-                      <td>{c.is_active ? "Active" : "Deactivated — buyers can't sign in"}</td>
-                      <td className="num">
-                        <button className="btn small ghost" disabled={action.busy}
-                          onClick={() => toggle(`/companies/${c.id}`, c.is_active, c.name, companies.reload)}>
-                          {c.is_active ? "Deactivate" : "Reactivate"}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
+        </Modal>
       )}
     </>
   );

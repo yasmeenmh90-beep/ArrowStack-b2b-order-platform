@@ -50,6 +50,7 @@ users     1───* audit_logs
 
 | Table | Notes |
 |---|---|
+| `companies` | `approval_status` `PENDING / APPROVED / REJECTED` (default `APPROVED`), `reviewed_at`, `rejection_reason` |
 | `products` | `sku` unique; CHECK `stock_qty >= 0`, `unit_price >= 0` |
 | `cart_items` | unique `(user_id, product_id)` — adding again merges the line |
 | `orders` | `order_number` = `ORD-{id:06d}`; status indexed |
@@ -89,6 +90,7 @@ A second checkout for the same products waits at step 2, then sees the reduced s
 - JWT (HS256) with `sub`, `role`, `exp`; secret from env. Every request re-loads the user, so deactivating a user or company takes effect immediately, not when the token expires.
 - Same error for unknown email and wrong password (no account enumeration); failed logins are audited.
 - Customer data scoped by `company_id` in every query; cross-company access returns 404.
+- Signup always creates a `CUSTOMER` in a new `PENDING` company; extra fields such as `role` or `company_id` are ignored. Approval status is checked at login and on every authenticated request.
 - Role checks happen on the server (`require_roles`); the React route guards only hide UI.
 - CORS restricted to configured origins.
 

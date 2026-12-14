@@ -1,14 +1,17 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { ApiError } from "../api";
 import { useAuth } from "../auth";
-import { ErrorBox } from "../components/ui";
+import { Icon } from "../components/icons";
+import { ErrorBox, initials } from "../components/ui";
+import AuthSide from "./AuthSide";
 
 const DEMO_PASSWORD = "Password123!";
 const DEMO = [
-  { name: "Alice", role: "Administrator", email: "admin@arrowdistrib.test" },
-  { name: "Sam", role: "Operations staff", email: "staff@arrowdistrib.test" },
-  { name: "Carla", role: "Buyer, Cedar Street Cafe", email: "buyer@cedarcafe.test" },
-  { name: "Noah", role: "Buyer, Northwind Hotels", email: "buyer@northwind.test" },
+  { name: "Alice Admin", role: "Administrator", email: "admin@arrowdistrib.test" },
+  { name: "Sam Staff", role: "Operations", email: "staff@arrowdistrib.test" },
+  { name: "Carla Buyer", role: "Cedar Street Cafe", email: "buyer@cedarcafe.test" },
+  { name: "Noah Buyer", role: "Northwind Hotels", email: "buyer@northwind.test" },
 ];
 
 export function homeFor(role: string) {
@@ -18,7 +21,9 @@ export function homeFor(role: string) {
 export default function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const location = useLocation();
+  const justApplied = (location.state as { applied?: string } | null)?.applied;
+  const [email, setEmail] = useState(justApplied ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -39,47 +44,41 @@ export default function Login() {
     }
   };
 
-  return (
-    <div className="login-page">
-      <section className="login-art">
-        <div className="brand">
-          <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="8" />
-            <path d="M8 22l8-12 8 12M11.5 17h9" />
-          </svg>
-          <div className="brand-word">ArrowDistrib</div>
-        </div>
-        <div>
-          <h1>Supplies for cafés and hotels, ordered in minutes.</h1>
-          <p>Live stock, one cart for your whole team, and every order tracked from approval to delivery.</p>
-        </div>
-        <div className="login-docket" aria-hidden="true">
-          <div className="docket-head"><span>Delivery docket</span><span>Tue 07:30</span></div>
-          <div className="docket-line"><span>Arabica Coffee Beans 1kg</span><span>× 12</span></div>
-          <div className="docket-line"><span>Oat Milk Barista 1L</span><span>× 48</span></div>
-          <div className="docket-line"><span>Paper Cups 12oz (1000)</span><span>× 2</span></div>
-        </div>
-      </section>
+  const code = error instanceof ApiError ? error.code : null;
+  const rejectionReason = code === "account_rejected" ? (error as ApiError).details as { reason?: string } | null : null;
 
-      <section className="login-form-side">
-        <form className="login-form" onSubmit={signIn}>
+  return (
+    <div className="auth">
+      <AuthSide />
+      <main className="auth-main">
+        <form className="auth-form" onSubmit={signIn}>
           <div>
             <h2>Sign in</h2>
-            <p>Use your trade account or one of the demo accounts.</p>
+            <p className="sub">Welcome back. Enter your trade account details.</p>
           </div>
-          <ErrorBox error={error} />
+
+          {code === "account_pending" ? (
+            <div className="alert info"><Icon.audit size={16} /><span className="grow"><b>Application under review.</b> You'll be able to sign in once an administrator approves your trade account.</span></div>
+          ) : code === "account_rejected" ? (
+            <div className="alert error"><Icon.alert size={16} /><span className="grow"><b>Application not approved.</b> {rejectionReason?.reason}</span></div>
+          ) : (
+            <ErrorBox error={error} />
+          )}
+
           <label>
-            Email
-            <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+            Work email
+            <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus={!justApplied} placeholder="you@company.com" />
           </label>
           <label>
             Password
-            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus={!!justApplied} />
           </label>
           <button className="btn primary block" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
 
-          <div className="demo-list">
-            <div className="muted">Demo accounts — one click signs you in</div>
+          <p className="auth-switch">New customer? <Link to="/signup">Apply for a trade account</Link></p>
+
+          <div className="divider">Demo accounts</div>
+          <div className="demo-grid">
             {DEMO.map((d) => (
               <button type="button" key={d.email} className="demo" disabled={busy}
                 onClick={() => {
@@ -87,13 +86,13 @@ export default function Login() {
                   setPassword(DEMO_PASSWORD);
                   signIn(undefined, { email: d.email, password: DEMO_PASSWORD });
                 }}>
-                <strong>{d.name}</strong>
-                <span>{d.role}</span>
+                <span className="avatar">{initials(d.name)}</span>
+                <span><b>{d.name}</b><span>{d.role}</span></span>
               </button>
             ))}
           </div>
         </form>
-      </section>
+      </main>
     </div>
   );
 }
