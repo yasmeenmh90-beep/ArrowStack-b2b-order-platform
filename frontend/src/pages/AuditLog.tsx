@@ -1,55 +1,105 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { api, fmtDate } from "../api";
-import { ErrorBox, PageHeader, useLoad } from "../components/ui";
+import { Icon } from "../components/icons";
+import { Empty, ErrorBox, PageHeader, Pager, Skeleton, useLoad } from "../components/ui";
 import type { AuditLog as Entry, Page } from "../types";
 
-const ENTITY_TYPES = ["order", "invoice", "product", "user", "company"];
+const ACTION_TEXT: Record<string, string> = {
+  "auth.login": "Signed in",
+  "auth.login_failed": "Failed sign-in",
+  "order.placed": "Placed order",
+  "order.status_changed": "Changed order status",
+  "invoice.issued": "Issued invoice",
+  "invoice.paid": "Recorded payment",
+  "product.created": "Added product",
+  "product.updated": "Edited product",
+  "product.stock_adjusted": "Adjusted stock",
+  "user.created": "Created user",
+  "user.updated": "Edited user",
+  "company.created": "Added company",
+  "company.updated": "Edited company",
+};
+
+const FILTERS: [string, string][] = [
+  ["", "Everything"], ["order", "Orders"], ["invoice", "Invoices"], ["product", "Stock & products"], ["user", "Accounts"],
+];
+
+/** Turn the JSON details into short, readable facts. */
+function summarize(e: Entry): [string, string][] {
+  const d = (e.details ?? {}) as Record<string, unknown>;
+  const out: [string, string][] = [];
+  const add = (k: string, v: unknown) => v !== undefined && v !== null && v !== "" && out.push([k, String(v)]);
+  if (e.action === "order.status_changed") {
+    add("order", d.order_number); add("status", `${d.from} → ${d.to}`); add("invoice", d.invoice_number); add("reason", d.reason);
+  } else if (e.action === "order.placed") {
+    add("order", d.order_number); add("total", `€${d.total}`);
+    if (Array.isArray(d.lines)) add("lines", (d.lines as { sku: string; qty: number }[]).map((l) => `${l.qty}× ${l.sku}`).join(", "));
+  } else if (e.action === "product.stock_adjusted") {
+    add("sku", d.sku); add("stock", `${d.from} → ${d.to}`); add("reason", d.reason);
+  } else if (e.action === "product.updated") {
+    const after = (d.after ?? {}) as Record<string, unknown>;
+    const before = (d.before ?? {}) as Record<string, unknown>;
+    Object.keys(after).forEach((k) => add(k.replace(/_/g, " "), `${before[k]} → ${after[k]}`));
+  } else {
+    Object.entries(d).forEach(([k, v]) => typeof v !== "object" && add(k.replace(/_/g, " "), v));
+  }
+  return out;
+}
 
 export default function AuditLog() {
   const [entity, setEntity] = useState("");
-  const [action, setAction] = useState("");
   const [page, setPage] = useState(1);
-  const params = new URLSearchParams({ page: String(page), page_size: "50" });
+  const params = new URLSearchParams({ page: String(page), page_size: "40" });
   if (entity) params.set("entity_type", entity);
-  if (action) params.set("action", action);
-  const logs = useLoad(() => api.get<Page<Entry>>(`/audit-logs?${params}`), [entity, action, page]);
+  const logs = useLoad(() => api.get<Page<Entry>>(`/audit-logs?${params}`), [entity, page]);
   const data = logs.data;
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
 
   return (
     <>
-      <PageHeader title="Audit log" />
-      <p className="muted">Every state change is recorded in the same database transaction as the change itself.</p>
-      <div className="filters">
-        <select value={entity} onChange={(e) => { setEntity(e.target.value); setPage(1); }}>
-          <option value="">All entities</option>
-          {ENTITY_TYPES.map((t) => <option key={t}>{t}</option>)}
-        </select>
-        <input placeholder="Action prefix, e.g. order. or auth.login" value={action}
-          onChange={(e) => { setAction(e.target.value); setPage(1); }} />
+      <PageHeader
+        title="Audit log"
+        subtitle="Who changed what, and when. Each entry is saved in the same transaction as the change, so the log can't drift from the data."
+      />
+      <div className="toolbar">
+        <div className="chips" role="group" aria-label="Filter">
+          {FILTERS.map(([v, l]) => (
+            <button key={v} className="chip" aria-pressed={entity === v} onClick={() => { setEntity(v); setPage(1); }}>{l}</button>
+          ))}
+        </div>
       </div>
       <ErrorBox error={logs.error} />
-      <table className="table audit">
-        <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
-        <tbody>
-          {data?.items.map((e) => (
-            <tr key={e.id}>
-              <td className="nowrap">{fmtDate(e.created_at)}</td>
-              <td>{e.actor_email ?? <span className="muted">anonymous</span>}</td>
-              <td><code>{e.action}</code></td>
-              <td>{e.entity_type}{e.entity_id ? ` #${e.entity_id}` : ""}</td>
-              <td><code className="details">{e.details ? JSON.stringify(e.details) : ""}</code></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {pages > 1 && (
-        <div className="pager">
-          <button className="btn small" disabled={page <= 1} onClick={() => setPage(page - 1)}>Prev</button>
-          <span>Page {page} of {pages}</span>
-          <button className="btn small" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+      {logs.loading && !data && <Skeleton rows={8} />}
+      {data?.items.length === 0 && <Empty icon={<Icon.audit />} title="Nothing recorded yet" />}
+      {!!data?.items.length && (
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>When</th><th>Who</th><th>What happened</th><th>Details</th></tr></thead>
+            <tbody>
+              {data.items.map((e) => (
+                <tr key={e.id}>
+                  <td className="nowrap muted small">{fmtDate(e.created_at)}</td>
+                  <td>{e.actor_email ?? <span className="muted">Unknown</span>}</td>
+                  <td>
+                    <div className="audit-action">{ACTION_TEXT[e.action] ?? e.action}</div>
+                    <div className="audit-entity">
+                      {e.entity_type === "order" && e.entity_id
+                        ? <Link to={`/orders/${e.entity_id}`}>Order #{e.entity_id}</Link>
+                        : `${e.entity_type}${e.entity_id ? ` #${e.entity_id}` : ""}`}
+                    </div>
+                  </td>
+                  <td>
+                    <div className="kv">
+                      {summarize(e).map(([k, v]) => <span key={k}><b>{k}</b>{v}</span>)}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
+      {data && <Pager page={page} total={data.total} pageSize={data.page_size} onPage={setPage} />}
     </>
   );
 }

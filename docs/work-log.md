@@ -15,7 +15,13 @@ Dated record of progress, as required by the submission rules. Add an entry each
 - Not yet verified: `docker compose up` (no Docker daemon in the environment used today). Compose file passes `docker compose config`.
 
 ## Week 2 — Core execution
-_To fill in._
+
+### 2026-12-14
+- Ran `docker compose up` on macOS: all three containers start and the app works on :8080. Closes the open item from day 1.
+- Walked through the full flow manually (customer order → staff approve/ship → admin payment → audit log). All working.
+- Redesigned the frontend (D-13): new visual identity, order progress rail, dashboard with order pipeline and reorder list, catalog cards with quantity steppers, cart count in sidebar, toast notifications, readable audit log, mobile menu.
+- Replaced all browser `prompt()` / `confirm()` dialogs with proper modal dialogs (stock adjustment with before/after preview, price change, hide/show product, cancel with reason, record payment).
+- Updated and re-ran the browser smoke test against the new UI: passes, no console errors. Backend unchanged; 27 tests still pass.
 
 ## Week 3 — Advanced work, testing, refinement
 _To fill in._

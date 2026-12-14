@@ -6,7 +6,11 @@ Arrowstack Full Stack Development Internship · Project 1
 
 **Stack:** FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL 16 · JWT · React 19 + TypeScript (Vite) · Docker Compose
 
-![Catalog](docs/screenshots/02-catalog.png)
+| Customer catalog | Order with dispatch progress |
+|---|---|
+| ![Catalog](docs/screenshots/02-catalog.png) | ![Order](docs/screenshots/06-order-staff.png) |
+| **Operations dashboard** | **Audit log** |
+| ![Dashboard](docs/screenshots/05-dashboard.png) | ![Audit log](docs/screenshots/09-audit-log.png) |
 
 ## Features
 
@@ -23,6 +27,7 @@ Arrowstack Full Stack Development Internship · Project 1
 | Dashboard | Orders by status, low/out-of-stock counts, unpaid and overdue invoices |
 | Errors | One JSON error shape with field-level validation details |
 | Deployment | Dockerfiles for both services, Compose with Postgres healthcheck, migrations run on start |
+| UI | Role-aware navigation, order progress rail, confirmation dialogs, toast feedback, loading skeletons, keyboard focus states, responsive down to phone width |
 
 ## Quick start
 
@@ -137,10 +142,8 @@ Set via environment variables or `backend/.env`. See `.env.example`.
 
 ## Limitations and next steps
 
-- Docker Compose hasn't been run end-to-end yet (the config validates).
 - No frontend unit tests (covered by the browser smoke test only).
 - JWT in `localStorage`, no refresh tokens, no login rate limiting.
 - Flat VAT rate. No customer-specific pricing, credit limits, partial shipments or returns.
-- Some admin actions use browser `prompt()` dialogs instead of proper modals.
 
-Planned for Weeks 2–4: CI (GitHub Actions), modals and better forms, CSV product import, PDF invoices, login rate limiting, and a before/after performance check on the order list.
+Planned for Weeks 2–4: CI (GitHub Actions), frontend unit tests, CSV product import, PDF invoices, login rate limiting, and a before/after performance check on the order list.

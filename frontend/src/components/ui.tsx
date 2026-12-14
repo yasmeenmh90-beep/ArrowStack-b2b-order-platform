@@ -1,50 +1,190 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { describeError } from "../api";
+import { Icon } from "./icons";
 
+// ---------- Badges ----------
 const BADGE_CLASS: Record<string, string> = {
-  PENDING: "amber",
-  APPROVED: "blue",
-  SHIPPED: "violet",
-  DELIVERED: "green",
-  CANCELLED: "grey",
-  UNPAID: "amber",
-  PAID: "green",
-  VOID: "grey",
-  IN_STOCK: "green",
-  LOW_STOCK: "amber",
-  OUT_OF_STOCK: "red",
-  OVERDUE: "red",
-  ADMIN: "violet",
-  STAFF: "blue",
-  CUSTOMER: "grey",
+  PENDING: "amber", APPROVED: "blue", SHIPPED: "violet", DELIVERED: "green", CANCELLED: "grey",
+  UNPAID: "amber", PAID: "green", VOID: "grey", OVERDUE: "red",
+  IN_STOCK: "green", LOW_STOCK: "amber", OUT_OF_STOCK: "red",
+  ADMIN: "violet", STAFF: "blue", CUSTOMER: "grey",
+};
+const BADGE_TEXT: Record<string, string> = {
+  IN_STOCK: "In stock", LOW_STOCK: "Low stock", OUT_OF_STOCK: "Out of stock",
 };
 
 export function Badge({ value }: { value: string }) {
-  return <span className={`badge ${BADGE_CLASS[value] ?? "grey"}`}>{value.replace(/_/g, " ")}</span>;
+  const text = BADGE_TEXT[value] ?? value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
+  return <span className={`badge ${BADGE_CLASS[value] ?? "grey"}`}><i />{text}</span>;
 }
 
+// ---------- Feedback ----------
 export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null;
   return (
     <div className="alert error" role="alert">
-      {describeError(error)}
+      <Icon.alert size={16} />
+      <span>{describeError(error)}</span>
     </div>
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty">{children}</div>;
-}
-
-export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
+export function Empty({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
   return (
-    <div className="page-header">
-      <h1>{title}</h1>
-      {actions && <div className="actions">{actions}</div>}
+    <div className="empty">
+      {icon && <div className="empty-icon">{icon}</div>}
+      <div className="empty-title">{title}</div>
+      {children && <div className="empty-body">{children}</div>}
     </div>
   );
 }
 
+export function Skeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="skeleton" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => <div key={i} className="skeleton-row" />)}
+    </div>
+  );
+}
+
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="page-header">
+      <div>
+        <h1>{title}</h1>
+        {subtitle && <p className="page-sub">{subtitle}</p>}
+      </div>
+      {actions && <div className="actions">{actions}</div>}
+    </header>
+  );
+}
+
+export function Pager({ page, total, pageSize, onPage }: { page: number; total: number; pageSize: number; onPage: (p: number) => void }) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  if (pages <= 1) return null;
+  return (
+    <nav className="pager" aria-label="Pagination">
+      <button className="btn small" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
+      <span>Page {page} of {pages}</span>
+      <button className="btn small" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
+    </nav>
+  );
+}
+
+export function SearchInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <div className="search">
+      <Icon.search size={16} />
+      <input value={value} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+// ---------- Modal ----------
+export function Modal({
+  title, children, onClose, onSubmit, submitLabel, danger, busy, error,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+  onSubmit: () => void | Promise<void>;
+  submitLabel: string;
+  danger?: boolean;
+  busy?: boolean;
+  error?: unknown;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    onSubmit();
+  };
+
+  return (
+    <dialog ref={ref} className="modal" onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { if (e.target === ref.current) onClose(); }}>
+      <form onSubmit={submit}>
+        <div className="modal-head">
+          <h2>{title}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon.x /></button>
+        </div>
+        <div className="modal-body">
+          <ErrorBox error={error} />
+          {children}
+        </div>
+        <div className="modal-foot">
+          <button type="button" className="btn ghost" onClick={onClose}>Keep as is</button>
+          <button className={`btn ${danger ? "danger" : "primary"}`} disabled={busy}>
+            {busy ? "Working…" : submitLabel}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+/** Small helper for "open a modal, run an API call, close on success". */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const run = useCallback(async (fn: () => Promise<unknown>, onDone?: () => void) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      onDone?.();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  const reset = useCallback(() => setError(null), []);
+  return { busy, error, run, reset };
+}
+
+// ---------- Toasts ----------
+type Toast = { id: number; text: string; tone: "ok" | "error" };
+const ToastCtx = createContext<(text: string, tone?: Toast["tone"]) => void>(() => {});
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const push = useCallback((text: string, tone: Toast["tone"] = "ok") => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t, { id, text, tone }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3800);
+  }, []);
+  return (
+    <ToastCtx.Provider value={push}>
+      {children}
+      <div className="toasts" role="status" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className={`toast ${t.tone}`}>
+            {t.tone === "ok" ? <Icon.check size={16} /> : <Icon.alert size={16} />}
+            {t.text}
+          </div>
+        ))}
+      </div>
+    </ToastCtx.Provider>
+  );
+}
+
+export const useToast = () => useContext(ToastCtx);
+
+// ---------- Data loading ----------
 /** Load data on mount / when deps change; exposes reload for after mutations. */
 export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null);
@@ -68,4 +208,8 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
   }, [reload]);
 
   return { data, error, loading, reload, setData };
+}
+
+export function initials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 }

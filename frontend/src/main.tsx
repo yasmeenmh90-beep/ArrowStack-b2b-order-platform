@@ -2,7 +2,9 @@ import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth";
+import { CartProvider } from "./cart";
 import Layout from "./components/Layout";
+import { ToastProvider } from "./components/ui";
 import AdminAccounts from "./pages/AdminAccounts";
 import AdminProducts from "./pages/AdminProducts";
 import AuditLog from "./pages/AuditLog";
@@ -19,7 +21,7 @@ import "./styles.css";
 /** Route guard. The API enforces roles too — this only keeps the UI tidy. */
 function Guard({ roles, children }: { roles?: Role[]; children: ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) return <div className="muted pad">Loading…</div>;
+  if (loading) return <div className="boot">Loading…</div>;
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to={homeFor(user.role)} replace />;
   return <>{children}</>;
@@ -34,6 +36,8 @@ function Home() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AuthProvider>
+      <CartProvider>
+      <ToastProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
@@ -51,6 +55,8 @@ createRoot(document.getElementById("root")!).render(
           <Route path="*" element={<Home />} />
         </Routes>
       </BrowserRouter>
+      </ToastProvider>
+      </CartProvider>
     </AuthProvider>
   </StrictMode>,
 );

@@ -9,7 +9,7 @@
 | Frontend: `tsc --noEmit` (strict) + `vite build` | Passes | — |
 | Browser smoke test (Playwright, Chromium) | Full flow passes, no console errors | `screenshots/` |
 | `docker compose config` | Valid | — |
-| `docker compose up` | **Not yet run** — no Docker daemon in the environment used | — |
+| `docker compose up` | Runs on macOS with Docker Desktop (verified 2026-12-14): all three containers start, app served on :8080 | Screen recording |
 
 ## What the tests cover
 
@@ -24,13 +24,14 @@ Empty cart rejected; checkout totals (subtotal + 20% VAT), stock reservation, ca
 
 ## Browser smoke test
 
-Script: `scripts/smoke_test.py`. Steps and observed results:
+Script: `scripts/smoke_test.py` (updated 2026-12-14 for the redesigned UI: dialogs, toasts, quantity steppers). Steps and observed results:
 
-1. Customer (Cedar Street Cafe) logs in, sees 10 products with stock badges, adds 4 × Arabica and 1 × Espresso Blend, adds an order note, places order → `ORD-000001`, €114.00 incl. VAT.
-2. Staff logs in, approves (invoice `INV-000001` issued), ships, sees "Mark delivered" as the only next action.
-3. Admin marks the invoice paid; audit log shows login, order.placed, invoice.issued, two status changes and invoice.paid with actors.
+1. Customer (Cedar Street Cafe) logs in, sees 10 products with stock badges, uses the quantity stepper to add 4 × Arabica and 1 × Green Tea, sidebar cart count shows 5, adds an order note, places order → `ORD-000001`, €96.90 incl. VAT.
+2. Staff logs in, approves via confirmation dialog (invoice `INV-000001` issued), ships, sees "Mark as delivered" as the only next action. Adjusts Cup Lids stock +20 with a reason via the stock dialog.
+3. Admin records the payment; audit log shows sign-ins, order placed, invoice issued, two status changes, stock adjustment and payment, each with actor and readable details.
 4. Customer from another company opens `/admin/audit` → redirected to catalog; opens Cedar's order URL → "Order not found".
-5. Browser console: no errors.
+5. Mobile (390 px wide): dashboard renders with collapsible menu.
+6. Browser console: no errors.
 
 ## Bug found during validation
 
@@ -40,9 +41,7 @@ Script: `scripts/smoke_test.py`. Steps and observed results:
 
 ## Known limitations
 
-- Docker images not yet built and run end-to-end (see table above).
 - No frontend unit tests yet; frontend is covered by the browser smoke test only.
-- Stock adjustment, price edit and cancellation reason use browser `prompt()` dialogs — functional but basic UX.
 - JWT is stored in `localStorage`; no refresh tokens. Acceptable for a demo, but an httpOnly cookie would be safer in production.
 - No rate limiting on login.
 - Single flat VAT rate; no per-customer pricing or credit limits.
