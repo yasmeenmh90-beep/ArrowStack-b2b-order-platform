@@ -21,6 +21,8 @@ def get_current_user(
         raise UnauthorizedError("Missing bearer token")
     try:
         payload = decode_access_token(creds.credentials)
+        if "purpose" in payload:  # e.g. an email-verification token is not an access token
+            raise jwt.InvalidTokenError("not an access token")
         user_id = int(payload["sub"])
     except jwt.ExpiredSignatureError:
         raise UnauthorizedError("Token expired")

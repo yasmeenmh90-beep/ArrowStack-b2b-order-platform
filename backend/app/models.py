@@ -115,8 +115,14 @@ class User(TimestampMixin, Base):
     role: Mapped[Role] = mapped_column(_enum(Role, "role"), nullable=False)
     company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id"))
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    # NULL until a self-service applicant clicks the link; accounts created by an admin are pre-verified.
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     company: Mapped[Company | None] = relationship(back_populates="users")
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None
 
 
 class Product(TimestampMixin, Base):

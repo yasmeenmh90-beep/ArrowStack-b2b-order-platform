@@ -20,11 +20,23 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me}
       CORS_ORIGINS: http://localhost:8080
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      APP_URL: http://localhost:8080
+      EMAIL_BACKEND: smtp
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     ports:
       - "8000:8000"
+
+  # Catches every email the app sends. Open http://localhost:8025 to read them.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
 
   frontend:
     build: ./frontend

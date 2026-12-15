@@ -1,3 +1,6 @@
+import re
+
+from app.services import email
 from tests.conftest import PASSWORD
 
 APPLY = {
@@ -10,8 +13,12 @@ APPLY = {
 }
 
 
-def _register(client, **overrides):
-    return client.post("/api/v1/auth/register", json={**APPLY, **overrides})
+def _register(client, verify=True, **overrides):
+    r = client.post("/api/v1/auth/register", json={**APPLY, **overrides})
+    if verify and r.status_code == 201:
+        token = re.search(r"token=([\w.\-]+)", email.outbox[-1].body).group(1)
+        assert client.post("/api/v1/auth/verify-email", json={"token": token}).status_code == 200
+    return r
 
 
 def _login(client, email="hana@harbourbakery.io", password="Bakery2026"):
@@ -103,3 +110,53 @@ def test_rejected_application_shows_reason(client, auth, seed):
 def test_existing_customers_unaffected(client, seed):
     r = client.post("/api/v1/auth/login", json={"email": "buyer@acme.io", "password": PASSWORD})
     assert r.status_code == 200
+
+
+def test_signup_sends_verification_email_and_blocks_sign_in_until_confirmed(client, seed):
+    _register(client, verify=False)
+    msg = email.outbox[-1]
+    assert msg.to == "hana@harbourbakery.io" and "Confirm your email" in msg.subject
+    r = _login(client)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "email_unverified"
+
+    token = re.search(r"token=([\w.\-]+)", msg.body).group(1)
+    v = client.post("/api/v1/auth/verify-email", json={"token": token})
+    assert v.status_code == 200 and v.json()["email_verified"] is True
+    assert client.post("/api/v1/auth/verify-email", json={"token": token}).status_code == 200  # idempotent
+    assert _login(client).json()["error"]["code"] == "account_pending"
+    # admins are told there's an application to review
+    assert any(m.to == "admin@test.io" and "Harbour Bakery" in m.subject for m in email.outbox)
+
+
+def test_verification_token_cannot_be_used_as_access_token_and_vice_versa(client, auth, seed):
+    _register(client, verify=False)
+    token = re.search(r"token=([\w.\-]+)", email.outbox[-1].body).group(1)
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+    access = auth["acme"]["Authorization"].split()[1]
+    assert client.post("/api/v1/auth/verify-email", json={"token": access}).status_code == 400
+    assert client.post("/api/v1/auth/verify-email", json={"token": "garbage-token"}).status_code == 400
+
+
+def test_admin_cannot_approve_before_email_is_confirmed(client, auth, seed):
+    cid = _register(client, verify=False).json()["company_id"]
+    r = client.post(f"/api/v1/companies/{cid}/approve", headers=auth["admin"])
+    assert r.status_code == 422 and "confirmed their email" in r.json()["error"]["message"]
+
+
+def test_resend_verification_does_not_reveal_accounts(client, seed):
+    _register(client, verify=False)
+    n = len(email.outbox)
+    a = client.post("/api/v1/auth/resend-verification", json={"email": "hana@harbourbakery.io"})
+    b = client.post("/api/v1/auth/resend-verification", json={"email": "nobody@nowhere.io"})
+    assert a.status_code == b.status_code == 202 and a.json() == b.json()
+    assert len(email.outbox) == n + 1  # only the real, unverified account got a new link
+
+
+def test_approval_and_rejection_emails(client, auth, seed):
+    cid = _register(client).json()["company_id"]
+    client.post(f"/api/v1/companies/{cid}/approve", headers=auth["admin"])
+    assert email.outbox[-1].to == "hana@harbourbakery.io" and "approved" in email.outbox[-1].subject
+
+    cid2 = _register(client, company_name="Other Bakery", email="o@other.io").json()["company_id"]
+    client.post(f"/api/v1/companies/{cid2}/reject", json={"reason": "Outside delivery area"}, headers=auth["admin"])
+    assert email.outbox[-1].to == "o@other.io" and "Outside delivery area" in email.outbox[-1].body

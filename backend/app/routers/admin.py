@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -20,7 +20,8 @@ from app.schemas import (
     UserOut,
     UserUpdate,
 )
-from app.services import audit, sessions
+from app.core.config import get_settings
+from app.services import audit, email, sessions
 
 router = APIRouter(tags=["admin"])
 
@@ -50,18 +51,25 @@ def _pending_company(db: Session, company_id: int) -> Company:
 
 
 @router.post("/companies/{company_id}/approve", response_model=CompanyOut)
-def approve_company(company_id: int, db: Session = Depends(get_db), admin: User = Depends(admin_only)):
+def approve_company(company_id: int, bg: BackgroundTasks, db: Session = Depends(get_db),
+                    admin: User = Depends(admin_only)):
     company = _pending_company(db, company_id)
+    if not any(u.email_verified for u in company.users):
+        raise BusinessRuleError("The applicant hasn't confirmed their email address yet")
     company.approval_status = ApprovalStatus.APPROVED
     company.reviewed_at = datetime.now(timezone.utc)
     audit.record(db, admin, "company.approved", "company", company.id, {"company": company.name})
     db.commit()
+    for u in company.users:
+        bg.add_task(email.send, *email.approved(u.email, u.full_name.split()[0], company.name,
+                                                f"{get_settings().app_url}/login"))
     return company
 
 
 @router.post("/companies/{company_id}/reject", response_model=CompanyOut)
 def reject_company(
-    company_id: int, body: CompanyReject, db: Session = Depends(get_db), admin: User = Depends(admin_only)
+    company_id: int, body: CompanyReject, bg: BackgroundTasks, db: Session = Depends(get_db),
+    admin: User = Depends(admin_only),
 ):
     company = _pending_company(db, company_id)
     company.approval_status = ApprovalStatus.REJECTED
@@ -70,6 +78,10 @@ def reject_company(
     audit.record(db, admin, "company.rejected", "company", company.id,
                  {"company": company.name, "reason": company.rejection_reason})
     db.commit()
+    for u in company.users:
+        if u.email_verified:
+            bg.add_task(email.send, *email.rejected(u.email, u.full_name.split()[0], company.name,
+                                                    company.rejection_reason))
     return company
 
 
@@ -125,6 +137,7 @@ def create_user(body: UserCreate, db: Session = Depends(get_db), admin: User = D
         password_hash=hash_password(body.password),
         role=body.role,
         company_id=body.company_id,
+        email_verified_at=datetime.now(timezone.utc),  # created by an admin: trusted
     )
     db.add(new_user)
     db.flush()

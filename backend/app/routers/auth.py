@@ -1,16 +1,40 @@
-from fastapi import APIRouter, Cookie, Depends, Request, Response
+from datetime import datetime, timezone
+
+import jwt
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errors import AccountPendingError, AccountRejectedError, ConflictError, UnauthorizedError
+from app.core.errors import (
+    AccountPendingError,
+    AccountRejectedError,
+    AppError,
+    ConflictError,
+    EmailUnverifiedError,
+    UnauthorizedError,
+)
 from app.core.ratelimit import limiter
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import (
+    create_access_token,
+    create_purpose_token,
+    decode_purpose_token,
+    hash_password,
+    verify_password,
+)
 from app.db import get_db
 from app.deps import get_current_user
 from app.models import ApprovalStatus, Company, Role, User
-from app.schemas import LoginRequest, RegisterRequest, RegisterResponse, TokenResponse, UserOut
-from app.services import audit, sessions
+from app.schemas import (
+    LoginRequest,
+    RegisterRequest,
+    RegisterResponse,
+    ResendVerificationRequest,
+    TokenResponse,
+    UserOut,
+    VerifyEmailRequest,
+)
+from app.services import audit, email, sessions
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -32,6 +56,16 @@ def check_company_access(company: Company | None) -> None:
         raise UnauthorizedError("Company account is inactive")
 
 
+VERIFY_PURPOSE = "verify_email"
+
+
+def _send_verification(bg: BackgroundTasks, user: User) -> None:
+    s = get_settings()
+    token = create_purpose_token(user.id, VERIFY_PURPOSE, s.email_verify_expire_hours)
+    bg.add_task(email.send, *email.verification(user.email, user.full_name.split()[0],
+                                                f"{s.app_url}/verify-email?token={token}"))
+
+
 def _ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
@@ -47,7 +81,7 @@ def _issue_session(db: Session, user: User, response: Response, family_id: str |
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=201)
-def register(body: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+def register(body: RegisterRequest, request: Request, bg: BackgroundTasks, db: Session = Depends(get_db)):
     """Apply for a trade account. Creates a PENDING company and its first buyer.
     No token is returned: the buyer can sign in once an admin approves the company."""
     limiter.check_and_hit(f"signup:ip:{_ip(request)}", get_settings().signups_per_ip_per_hour, 3600,
@@ -81,8 +115,9 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
     audit.record(db, user, "company.registered", "company", company.id,
                  {"company": company.name, "applicant": email})
     db.commit()
+    _send_verification(bg, user)
     return RegisterResponse(
-        message="Application received. You can sign in once your account is approved.",
+        message="Application received. Check your inbox to confirm your email address.",
         company_id=company.id,
         approval_status=company.approval_status,
     )
@@ -107,6 +142,8 @@ def login(body: LoginRequest, request: Request, response: Response, db: Session 
         raise UnauthorizedError("Invalid email or password")
     limiter.clear(fail_key)
     # Only reached with the right password, so these messages don't leak anything.
+    if not user.email_verified:
+        raise EmailUnverifiedError("Please confirm your email address first. We sent you a link when you applied.")
     check_company_access(user.company)
     if not user.is_active:
         raise UnauthorizedError("Account is inactive")
@@ -115,6 +152,40 @@ def login(body: LoginRequest, request: Request, response: Response, db: Session 
     audit.record(db, user, "auth.login", "user", user.id, {"ip": _ip(request)})
     db.commit()
     return out
+
+
+@router.post("/verify-email", response_model=UserOut)
+def verify_email(body: VerifyEmailRequest, bg: BackgroundTasks, db: Session = Depends(get_db)):
+    try:
+        user_id = decode_purpose_token(body.token, VERIFY_PURPOSE)
+    except jwt.ExpiredSignatureError:
+        raise AppError("This link has expired. Request a new one from the sign-in page.")
+    except (jwt.PyJWTError, ValueError, KeyError):
+        raise AppError("This link is not valid.")
+    user = db.get(User, user_id)
+    if user is None:
+        raise AppError("This link is not valid.")
+    if not user.email_verified:  # idempotent: clicking twice is fine
+        user.email_verified_at = datetime.now(timezone.utc)
+        audit.record(db, user, "user.email_verified", "user", user.id, {"email": user.email})
+        db.commit()
+        # Let admins know there's an application ready to review.
+        if user.company and user.company.approval_status == ApprovalStatus.PENDING:
+            link = f"{get_settings().app_url}/admin/accounts?tab=applications"
+            for admin in db.scalars(select(User).where(User.role == Role.ADMIN, User.is_active.is_(True))):
+                bg.add_task(email.send, *email.new_application(admin.email, user.company.name, user.full_name, link))
+    return user
+
+
+@router.post("/resend-verification", status_code=202)
+def resend_verification(body: ResendVerificationRequest, request: Request, bg: BackgroundTasks,
+                        db: Session = Depends(get_db)):
+    """Always answers 202, whether or not the email exists, so it can't be used to discover accounts."""
+    limiter.check_and_hit(f"resend:ip:{_ip(request)}", 5, 3600, "Too many requests. Please try again later.")
+    user = db.scalar(select(User).where(func.lower(User.email) == body.email.lower()))
+    if user is not None and not user.email_verified:
+        _send_verification(bg, user)
+    return {"message": "If that account needs confirming, we've sent a new link."}
 
 
 @router.post("/refresh", response_model=TokenResponse)

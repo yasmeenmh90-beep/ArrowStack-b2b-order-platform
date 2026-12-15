@@ -114,13 +114,13 @@ export default function AdminAccounts() {
                     return (
                       <tr key={c.id}>
                         <td><div className="cell-main">{c.name}</div>{c.billing_address && <div className="cell-sub">{c.billing_address}</div>}</td>
-                        <td>{applicant ? <><div>{applicant.full_name}</div><div className="cell-sub">{applicant.email}</div></> : "—"}</td>
+                        <td>{applicant ? <><div>{applicant.full_name} {applicant.email_verified ? <Badge value="V" text="Email confirmed" tone="green" /> : <Badge value="U" text="Email not confirmed" tone="amber" />}</div><div className="cell-sub">{applicant.email}</div></> : "—"}</td>
                         <td className="muted hide-sm">{c.tax_id ?? "—"}</td>
                         <td className="muted hide-sm nowrap">{fmtDate(c.created_at)}</td>
                         <td>
                           <div className="row-actions">
                             <button className="btn small danger-outline" onClick={() => { setReviewing({ company: c, decision: "reject" }); review.reset(); }}>Reject</button>
-                            <button className="btn small primary" onClick={() => { setReviewing({ company: c, decision: "approve" }); review.reset(); }}>Approve</button>
+                            <button className="btn small primary" disabled={!applicant?.email_verified} title={applicant?.email_verified ? undefined : "Waiting for the applicant to confirm their email"} onClick={() => { setReviewing({ company: c, decision: "approve" }); review.reset(); }}>Approve</button>
                           </div>
                         </td>
                       </tr>
@@ -278,10 +278,10 @@ export default function AdminAccounts() {
           onSubmit={decide}
         >
           {reviewing.decision === "approve" ? (
-            <p>The applicant can sign in and place orders straight away. You can deactivate the account later if needed.</p>
+            <p>The applicant gets an email and can sign in and order straight away. You can set their discount and credit limit under Customers.</p>
           ) : (
             <>
-              <p>The applicant won't be able to sign in. They'll see the reason below when they try.</p>
+              <p>The applicant is emailed this reason and won't be able to sign in.</p>
               <label>Reason<textarea required minLength={3} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Outside our delivery area" /></label>
             </>
           )}

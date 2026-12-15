@@ -2,6 +2,7 @@
 behave differently on SQLite). Point TEST_DATABASE_URL at an empty database."""
 
 import os
+from datetime import datetime, timezone
 from decimal import Decimal
 
 os.environ["DATABASE_URL"] = os.environ.get(
@@ -33,8 +34,10 @@ def schema():
 @pytest.fixture(autouse=True)
 def reset_rate_limits():
     from app.core.ratelimit import limiter
+    from app.services import email
 
     limiter.reset()
+    email.outbox.clear()
     yield
 
 
@@ -73,6 +76,7 @@ def seed(db):
     }
     for u in users.values():
         u.password_hash = hash_password(PASSWORD)
+        u.email_verified_at = datetime.now(timezone.utc)
     products = {
         "beans": Product(sku="BEANS", name="Coffee Beans", unit_price=Decimal("10.00"), stock_qty=100, low_stock_threshold=10),
         "cups": Product(sku="CUPS", name="Paper Cups", unit_price=Decimal("2.50"), stock_qty=5, low_stock_threshold=10),

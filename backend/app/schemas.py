@@ -61,6 +61,14 @@ class RegisterRequest(BaseModel):
         return v
 
 
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=2000)
+
+
+class ResendVerificationRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255, pattern=r"^[^@\s]+@[^@\s]+$")
+
+
 class RegisterResponse(BaseModel):
     message: str
     company_id: int
@@ -132,6 +140,7 @@ class UserOut(ORMModel):
     role: Role
     company_id: int | None
     is_active: bool
+    email_verified: bool
 
 
 # ---------- Products ----------

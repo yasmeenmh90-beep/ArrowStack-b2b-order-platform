@@ -39,6 +39,11 @@ class UnauthorizedError(AppError):
     code = "unauthorized"
 
 
+class EmailUnverifiedError(AppError):
+    status_code = 403
+    code = "email_unverified"
+
+
 class AccountPendingError(AppError):
     status_code = 403
     code = "account_pending"

@@ -18,6 +18,7 @@ export interface User {
   role: Role;
   company_id: number | null;
   is_active: boolean;
+  email_verified: boolean;
 }
 
 export interface Company {

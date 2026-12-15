@@ -22,6 +22,7 @@ const ACTION_TEXT: Record<string, string> = {
   "company.registered": "Applied for trade account",
   "company.approved": "Approved trade account",
   "company.rejected": "Rejected trade account",
+  "user.email_verified": "Confirmed email address",
 };
 
 const FILTERS: [string, string][] = [

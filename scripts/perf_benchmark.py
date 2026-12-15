@@ -44,7 +44,8 @@ def load() -> None:
         db.add(c)
         db.flush()
         db.add(User(email=f"buyer{i:02d}@perf.test", full_name=f"Perf Buyer {i:02d}",
-                    role=Role.CUSTOMER, company_id=c.id, password_hash=pw))
+                    role=Role.CUSTOMER, company_id=c.id, password_hash=pw,
+                    email_verified_at=datetime.now(timezone.utc)))
         companies.append(c)
     db.flush()
     buyers = {u.company_id: u.id for u in db.scalars(select(User).where(User.email.like("%@perf.test")))}

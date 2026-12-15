@@ -15,6 +15,7 @@ import Invoices from "./pages/Invoices";
 import Login, { homeFor } from "./pages/Login";
 import OrderDetail from "./pages/OrderDetail";
 import Signup from "./pages/Signup";
+import VerifyEmail from "./pages/VerifyEmail";
 import Orders from "./pages/Orders";
 import type { Role } from "./types";
 import "./styles.css";
@@ -43,6 +44,7 @@ createRoot(document.getElementById("root")!).render(
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route element={<Guard><Layout /></Guard>}>
             <Route path="/dashboard" element={<Guard roles={["ADMIN", "STAFF"]}><Dashboard /></Guard>} />
             <Route path="/catalog" element={<Guard roles={["CUSTOMER"]}><Catalog /></Guard>} />

@@ -20,7 +20,7 @@ def test_login_accepts_reserved_tld_used_by_demo_seed(client, db, seed):
     from app.models import Role, User
 
     db.add(User(email="staff@arrowdistrib.test", full_name="Demo", role=Role.STAFF,
-                password_hash=hash_password(PASSWORD)))
+                password_hash=hash_password(PASSWORD), email_verified_at=datetime.now(timezone.utc)))
     db.commit()
     r = client.post("/api/v1/auth/login", json={"email": "staff@arrowdistrib.test", "password": PASSWORD})
     assert r.status_code == 200

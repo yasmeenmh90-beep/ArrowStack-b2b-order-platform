@@ -3,6 +3,7 @@
 Usage:  python -m app.seed
 """
 
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -67,6 +68,7 @@ def run() -> None:
                         full_name=u["full_name"],
                         role=u["role"],
                         password_hash=hash_password(DEMO_PASSWORD),
+                        email_verified_at=datetime.now(timezone.utc),
                         company_id=companies[u["company"]].id if u["company"] else None,
                     )
                 )

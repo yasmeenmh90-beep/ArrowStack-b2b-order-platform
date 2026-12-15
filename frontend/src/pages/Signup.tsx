@@ -74,15 +74,15 @@ export default function Signup() {
           <div className="auth-form">
             <div className="done-icon"><Icon.check size={22} strokeWidth={2.4} /></div>
             <div>
-              <h2>Application received</h2>
-              <p className="sub">Thanks, {f.full_name.split(" ")[0]}. We've received the trade account application for <b>{f.company_name}</b>.</p>
+              <h2>Check your inbox</h2>
+              <p className="sub">Thanks, {f.full_name.split(" ")[0]}. We've sent a confirmation link to <b>{f.email}</b>. Click it to send the application for <b>{f.company_name}</b> to our team.</p>
             </div>
             <div className="card card-pad">
               <h3 style={{ marginBottom: 10 }}>What happens next</h3>
               <ol className="steps-list">
+                <li>Confirm your email using the link we just sent.</li>
                 <li>Our team reviews your business details, usually within one working day.</li>
-                <li>Once approved, you can sign in with <b>{f.email}</b>.</li>
-                <li>You can then invite colleagues and start ordering.</li>
+                <li>We email you when it's approved. Then sign in with <b>{f.email}</b> and start ordering.</li>
               </ol>
             </div>
             <button className="btn primary block" onClick={() => navigate("/login", { state: { applied: f.email } })}>Go to sign in</button>

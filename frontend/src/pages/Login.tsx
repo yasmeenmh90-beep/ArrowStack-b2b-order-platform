@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { ApiError } from "../api";
+import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import { ErrorBox, initials } from "../components/ui";
@@ -27,6 +27,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [resent, setResent] = useState(false);
 
   if (user) return <Navigate to={homeFor(user.role)} replace />;
 
@@ -57,7 +58,11 @@ export default function Login() {
             <p className="sub">Welcome back. Enter your trade account details.</p>
           </div>
 
-          {code === "account_pending" ? (
+          {code === "email_unverified" ? (
+            <div className="alert info"><Icon.mail size={16} /><span className="grow"><b>Confirm your email first.</b> Click the link we sent when you applied.{" "}
+              {resent ? "A new link is on its way." : <a href="#" onClick={(e) => { e.preventDefault(); api.post("/auth/resend-verification", { email }).then(() => setResent(true)).catch(() => setResent(true)); }}>Send a new link</a>}
+            </span></div>
+          ) : code === "account_pending" ? (
             <div className="alert info"><Icon.audit size={16} /><span className="grow"><b>Application under review.</b> You'll be able to sign in once an administrator approves your trade account.</span></div>
           ) : code === "account_rejected" ? (
             <div className="alert error"><Icon.alert size={16} /><span className="grow"><b>Application not approved.</b> {rejectionReason?.reason}</span></div>
