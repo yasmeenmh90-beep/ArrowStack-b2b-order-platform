@@ -31,6 +31,14 @@ def schema():
 
 
 @pytest.fixture(autouse=True)
+def reset_rate_limits():
+    from app.core.ratelimit import limiter
+
+    limiter.reset()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def clean_db():
     tables = ", ".join(t.name for t in reversed(Base.metadata.sorted_tables))
     with engine.begin() as conn:

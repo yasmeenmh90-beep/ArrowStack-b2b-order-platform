@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, setUnauthorizedHandler, tokenStore } from "./api";
+import { api, refreshSession, setUnauthorizedHandler, tokenStore } from "./api";
 import type { Role, User } from "./types";
 
 interface AuthState {
@@ -16,23 +16,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const logout = useCallback(() => {
+  const clear = useCallback(() => {
     tokenStore.clear();
     setUser(null);
   }, []);
 
+  const logout = useCallback(() => {
+    api.post("/auth/logout").catch(() => {}); // revoke the refresh token server-side
+    clear();
+  }, [clear]);
+
+  // On page load, restore the session from the httpOnly refresh cookie.
   useEffect(() => {
-    setUnauthorizedHandler(logout);
-    if (!tokenStore.get()) {
-      setLoading(false);
-      return;
-    }
-    api
-      .get<User>("/auth/me")
-      .then(setUser)
-      .catch(logout)
+    setUnauthorizedHandler(clear);
+    refreshSession()
+      .then((s) => setUser(s?.user ?? null))
       .finally(() => setLoading(false));
-  }, [logout]);
+  }, [clear]);
 
   const login = async (email: string, password: string) => {
     const res = await api.post<{ access_token: string; user: User }>("/auth/login", { email, password });

@@ -20,7 +20,7 @@ from app.schemas import (
     UserOut,
     UserUpdate,
 )
-from app.services import audit
+from app.services import audit, sessions
 
 router = APIRouter(tags=["admin"])
 
@@ -151,6 +151,8 @@ def update_user(
     for k, v in changes.items():
         if k != "password":
             setattr(target, k, v)
+    if changes.get("is_active") is False or "password" in changes:
+        sessions.revoke_all_for_user(db, target.id)  # sign them out everywhere
     audit.record(db, admin, "user.updated", "user", target.id, changes)
     db.commit()
     return target
