@@ -9,6 +9,7 @@
 | Frontend: `tsc --noEmit` (strict) + `vite build` | Passes | — |
 | Browser smoke test (Playwright, Chromium) | Full flow passes, no console errors | `screenshots/` |
 | `docker compose config` | Valid | — |
+| GitHub Actions CI (`.github/workflows/ci.yml`) | All three jobs (backend, frontend, end-to-end) run locally with the exact CI commands on 2026-12-15: pass. First run on GitHub pending the initial push. | Actions tab once pushed |
 | `docker compose up` | Runs on macOS with Docker Desktop (verified 2026-12-14): all three containers start, app served on :8080 | Screen recording |
 
 ## What the tests cover

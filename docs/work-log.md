@@ -27,7 +27,11 @@ Dated record of progress, as required by the submission rules. Add an entry each
 - Browser smoke test extended to cover signup → pending → approve/reject → sign in. Found and fixed during review: mobile menu button visible on desktop, a CSS class clash on the sidebar badge, and audit-log copy that over-claimed "tamper-evident".
 
 ## Week 3 — Advanced work, testing, refinement
-_To fill in._
+
+### 2026-12-15
+- Added GitHub Actions CI with three jobs: backend (migrations up/check/down/up, seed idempotency, 36 tests on PostgreSQL), frontend (typecheck + build), and end-to-end (Playwright browser flow against running servers, screenshots uploaded as an artifact).
+- The smoke test now exits with an error on any browser console error, so CI fails on it instead of only printing it.
+- Ran every CI step locally from a clean database and a clean `npm ci`: all pass.
 
 ## Week 4 — Finalisation, documentation, presentation
 _To fill in._

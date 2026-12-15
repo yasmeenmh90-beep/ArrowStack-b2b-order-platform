@@ -6,6 +6,7 @@ Run from the repo root: python scripts/smoke_test.py
 Screenshots are written to docs/screenshots/.
 """
 import os
+import sys
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -173,3 +174,6 @@ with sync_playwright() as p:
 
 real = [e for e in errors if "401" not in e and "403" not in e and "404" not in e]
 print("console errors:", real)
+if real:
+    sys.exit("Smoke test failed: browser console errors")
+print("SMOKE TEST PASSED")

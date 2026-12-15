@@ -1,5 +1,7 @@
 # B2B Order Management Platform
 
+[![CI](https://github.com/yasmeenmh90-beep/b2b-order-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/yasmeenmh90-beep/b2b-order-platform/actions/workflows/ci.yml)
+
 A multi-role ordering system for a simulated wholesale distributor (**ArrowDistrib**). Businesses apply for a trade account, and once approved they browse a live catalog and place orders. Distributor staff approve and ship orders. Admins review applications and manage accounts, invoices and the audit trail.
 
 Arrowstack Full Stack Development Internship · Project 1
@@ -99,6 +101,16 @@ pytest            # 36 tests, needs the b2b_test database (or set TEST_DATABASE_
 The tests run against real PostgreSQL because row locking and CHECK constraints matter here. They include a concurrency test that races two checkouts for the last units of stock.
 
 Frontend: `npm run build` runs a strict TypeScript check. For the browser smoke test, see `scripts/smoke_test.py`.
+
+### Continuous integration
+
+Every push to `main` and every pull request runs `.github/workflows/ci.yml`:
+
+| Job | What it checks |
+|---|---|
+| Backend | Migrations upgrade, match the models (`alembic check`), roll back and re-apply; seed runs twice without errors; all 36 pytest tests against PostgreSQL 16 |
+| Frontend | `npm ci`, strict TypeScript check, production build |
+| End-to-end | Starts the API and frontend, then runs the Playwright browser flow: signup → pending → approve/reject → order → approve → ship → payment → tenant isolation. Fails on any browser console error. Screenshots are uploaded as a build artifact. |
 
 Results and coverage: [`docs/test-evidence.md`](docs/test-evidence.md).
 
