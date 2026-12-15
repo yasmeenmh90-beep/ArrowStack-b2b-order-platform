@@ -79,6 +79,40 @@ async function request<T>(method: string, path: string, body?: unknown, retried 
   return data as T;
 }
 
+/** Authenticated request that returns raw Response (file downloads, uploads). */
+async function raw(method: string, path: string, body?: BodyInit, retried = false): Promise<Response> {
+  const token = tokenStore.get();
+  const res = await fetch(`${BASE}${path}`, {
+    method, body, credentials: "same-origin",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (res.status === 401 && !retried && (await refreshSession())) return raw(method, path, body, true);
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    const err = data?.error ?? {};
+    throw new ApiError(res.status, err.code ?? "error", err.message ?? res.statusText, err.details);
+  }
+  return res;
+}
+
+/** Download a file from the API (with auth) and save it with the server's filename. */
+export async function download(path: string, fallbackName: string) {
+  const res = await raw("GET", path);
+  const name = res.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function uploadFile<T>(path: string, file: File): Promise<T> {
+  const form = new FormData();
+  form.append("file", file);
+  return (await raw("POST", path, form)).json() as Promise<T>;
+}
+
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),

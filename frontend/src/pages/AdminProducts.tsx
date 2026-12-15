@@ -4,6 +4,7 @@ import { api, money, pct } from "../api";
 import { Icon } from "../components/icons";
 import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, SearchInput, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
 import type { Page, Product } from "../types";
+import ImportProducts from "./ImportProducts";
 
 const EMPTY = { sku: "", name: "", category: "", unit_price: "", vat_rate: "0.20", stock_qty: "0", low_stock_threshold: "10" };
 type Dialog = { kind: "stock" | "price" | "toggle"; product: Product } | null;
@@ -21,6 +22,7 @@ export default function AdminProducts() {
 
   const [form, setForm] = useState(EMPTY);
   const [showForm, setShowForm] = useState(false);
+  const [importing, setImporting] = useState(false);
   const create = useAction();
 
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -87,7 +89,10 @@ export default function AdminProducts() {
       <PageHeader
         title="Inventory"
         subtitle="Products, prices and stock levels. Every stock change requires a reason and is recorded in the audit log."
-        actions={<button className="btn primary" onClick={() => { setShowForm(!showForm); create.reset(); }}><Icon.plus size={16} /> New product</button>}
+        actions={<>
+          <button className="btn" onClick={() => setImporting(true)}>Import CSV</button>
+          <button className="btn primary" onClick={() => { setShowForm(!showForm); create.reset(); }}><Icon.plus size={16} /> New product</button>
+        </>}
       />
 
       {showForm && (
@@ -165,6 +170,10 @@ export default function AdminProducts() {
         </div>
       )}
 
+      {importing && (
+        <ImportProducts onClose={() => setImporting(false)}
+          onDone={(r) => { toast(`Imported: ${r.created.length} new, ${r.updated.length} updated`); products.reload(); }} />
+      )}
       {dialog && p && dialog.kind === "stock" && (
         <Modal title="Adjust stock" submitLabel="Save adjustment" busy={act.busy} error={act.error} onClose={close} onSubmit={submitDialog}>
           <p><b>{p.name}</b> <span className="sku">{p.sku}</span></p>

@@ -8,3 +8,5 @@ pydantic[email]==2.13.5
 pydantic-settings==2.16.4
 pyjwt==2.15.0
 bcrypt==5.1.0
+fpdf2==2.9.0
+python-multipart==0.0.32

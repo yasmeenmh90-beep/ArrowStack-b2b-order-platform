@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, money } from "../api";
+import { api, describeError, download, money } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
@@ -54,7 +54,7 @@ export default function Invoices() {
                 <thead>
                   <tr>
                     <th>Invoice</th><th>Order</th>{internal && <th>Customer</th>}<th className="hide-sm">Issued</th><th>Due</th>
-                    <th>Status</th><th className="num">Amount</th>{isAdmin && <th />}
+                    <th>Status</th><th className="num">Amount</th><th />
                   </tr>
                 </thead>
                 <tbody>
@@ -67,11 +67,15 @@ export default function Invoices() {
                       <td className={inv.is_overdue ? "" : "muted"}>{fmtDay(inv.due_on)}</td>
                       <td><Badge value={inv.is_overdue ? "OVERDUE" : inv.status} /></td>
                       <td className="num cell-main">{money(inv.amount)}</td>
-                      {isAdmin && (
-                        <td className="num">
-                          {inv.status === "UNPAID" && <button className="btn small" onClick={() => setPaying(inv)}>Record payment</button>}
-                        </td>
-                      )}
+                      <td className="num">
+                        <div className="row-actions">
+                          <button className="icon-btn" title="Download PDF" aria-label={`Download ${inv.invoice_number} as PDF`}
+                            onClick={() => download(`/invoices/${inv.id}/pdf`, `${inv.invoice_number}.pdf`).catch((e) => toast(describeError(e), "error"))}>
+                            <Icon.invoice size={16} />
+                          </button>
+                          {isAdmin && inv.status === "UNPAID" && <button className="btn small" onClick={() => setPaying(inv)}>Record payment</button>}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

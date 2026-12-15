@@ -1,6 +1,7 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -19,6 +20,7 @@ from app.schemas import (
     OrderSummaryOut,
     Page,
 )
+from app.services import invoice_pdf
 from app.services import orders as order_service
 
 router = APIRouter(tags=["orders"])
@@ -179,6 +181,15 @@ def get_invoice(invoice_id: int, db: Session = Depends(get_db), user: User = Dep
     if inv is None or (user.role == Role.CUSTOMER and inv.company_id != user.company_id):
         raise NotFoundError("Invoice not found")
     return to_invoice_out(inv)
+
+
+@router.get("/invoices/{invoice_id}/pdf", response_class=Response)
+def invoice_pdf_download(invoice_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    inv = db.get(Invoice, invoice_id)
+    if inv is None or (user.role == Role.CUSTOMER and inv.company_id != user.company_id):
+        raise NotFoundError("Invoice not found")
+    return Response(invoice_pdf.render(inv), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{inv.invoice_number}.pdf"'})
 
 
 @router.post("/invoices/{invoice_id}/pay", response_model=InvoiceOut)

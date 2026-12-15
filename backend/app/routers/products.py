@@ -1,6 +1,7 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -11,6 +12,7 @@ from app.models import Product, Role, User
 from app.schemas import Page, ProductCreate, ProductOut, ProductUpdate, StockAdjustment
 from app.services import audit
 from app.services.pricing import unit_price_for
+from app.services.product_import import COLUMNS, ImportReport, run_import
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -58,6 +60,26 @@ def list_categories(db: Session = Depends(get_db), _: User = Depends(get_current
         .distinct().order_by(Product.category)
     ).all()
     return list(rows)
+
+
+@router.post("/import", response_model=ImportReport)
+async def import_products(
+    file: UploadFile = File(...),
+    dry_run: bool = Query(default=True, description="Validate only; nothing is written"),
+    db: Session = Depends(get_db),
+    user: User = Depends(staff_or_admin),
+):
+    raw = await file.read(1_000_001)
+    if len(raw) > 1_000_000:
+        raise BusinessRuleError("File is larger than 1 MB")
+    return run_import(db, user, raw, dry_run)
+
+
+@router.get("/import/template", response_class=Response)
+def import_template(_: User = Depends(staff_or_admin)):
+    sample = "COF-DEC-1KG,Decaf Coffee Beans 1kg,Beverages,19.90,0.055,50,10"
+    return Response(",".join(COLUMNS) + "\n" + sample + "\n", media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="products-template.csv"'})
 
 
 @router.get("/{product_id}", response_model=ProductOut)
