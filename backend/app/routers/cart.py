@@ -9,31 +9,47 @@ from app.core.errors import BusinessRuleError, NotFoundError
 from app.db import get_db
 from app.deps import customer_only
 from app.models import CartItem, Product, User
-from app.schemas import CartItemIn, CartItemOut, CartItemUpdate, CartOut, ProductOut
-from app.services.pricing import line_total, totals
+from app.schemas import CartItemIn, CartItemOut, CartItemUpdate, CartOut, CreditOut, ProductOut
+from app.services.pricing import credit_position, price_line, totals, unit_price_for
 
 router = APIRouter(prefix="/cart", tags=["cart"])
 
 
 def _build_cart(db: Session, user: User) -> CartOut:
     rows = db.scalars(select(CartItem).where(CartItem.user_id == user.id).order_by(CartItem.id)).all()
-    items, warnings, subtotal = [], [], Decimal("0")
+    company = user.company
+    discount = company.discount_percent
+    items, warnings, priced = [], [], []
     for row in rows:
         p = row.product
-        lt = line_total(p.unit_price, row.quantity)
-        subtotal += lt
+        line = price_line(p, row.quantity, discount)
+        priced.append(line)
         if not p.is_active:
             warnings.append(f"{p.sku} is no longer available")
         elif row.quantity > p.stock_qty:
             warnings.append(f"{p.sku}: only {p.stock_qty} in stock, {row.quantity} in cart")
+        out = ProductOut.model_validate(p)
+        out.your_price = unit_price_for(p.unit_price, discount)
         items.append(
             CartItemOut(
-                id=row.id, product_id=p.id, quantity=row.quantity,
-                product=ProductOut.model_validate(p), line_total=lt,
+                id=row.id, product_id=p.id, quantity=row.quantity, product=out,
+                list_price=line.list_price, discount_percent=line.discount_percent,
+                unit_price=line.unit_price, vat_rate=line.vat_rate,
+                line_total=line.line_total, tax_amount=line.tax_amount,
             )
         )
-    sub, tax, total = totals(subtotal)
-    return CartOut(items=items, subtotal=sub, tax_amount=tax, total=total, warnings=warnings)
+    sub, tax, total = totals(priced)
+    credit = credit_position(db, company)
+    if credit.available is not None and priced and total > credit.available:
+        warnings.append(
+            f"This order ({total}) is over your available credit ({max(credit.available, Decimal('0'))}). "
+            "Pay outstanding invoices or contact us to raise your limit"
+        )
+    return CartOut(
+        items=items, subtotal=sub, tax_amount=tax, total=total, discount_percent=discount,
+        credit=CreditOut(limit=credit.limit, used=credit.used, available=credit.available),
+        warnings=warnings,
+    )
 
 
 def _check_qty(quantity: int) -> None:

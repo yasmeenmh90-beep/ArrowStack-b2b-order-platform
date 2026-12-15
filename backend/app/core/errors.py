@@ -1,6 +1,9 @@
 """Consistent error format: {"error": {"code": str, "message": str, "details": any}}."""
 
+from decimal import Decimal
+
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -52,7 +55,8 @@ class BusinessRuleError(AppError):
 
 
 def _body(code: str, message: str, details: object | None = None) -> dict:
-    return {"error": {"code": code, "message": message, "details": details}}
+    # jsonable_encoder: details may contain Decimals or dates (e.g. credit-limit amounts).
+    return {"error": {"code": code, "message": message, "details": jsonable_encoder(details, custom_encoder={Decimal: str})}}
 
 
 def register_error_handlers(app: FastAPI) -> None:

@@ -2,7 +2,6 @@
 
 import uuid
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,6 +10,7 @@ from app.core.config import get_settings
 from app.core.errors import BusinessRuleError, ForbiddenError
 from app.models import (
     CartItem,
+    Company,
     Invoice,
     InvoiceStatus,
     Order,
@@ -21,7 +21,7 @@ from app.models import (
     User,
 )
 from app.services import audit
-from app.services.pricing import line_total, totals
+from app.services.pricing import credit_position, price_line, totals
 
 # Which status can follow which, and who may make the move.
 TRANSITIONS: dict[OrderStatus, dict[OrderStatus, set[Role]]] = {
@@ -61,6 +61,10 @@ def checkout(db: Session, user: User, notes: str | None) -> Order:
     if not cart:
         raise BusinessRuleError("Cart is empty")
 
+    # Lock the company row first: serialises checkouts per company so two
+    # simultaneous orders can't both pass the credit check.
+    company = db.scalar(select(Company).where(Company.id == user.company_id).with_for_update())
+
     products = _lock_products(db, [c.product_id for c in cart])
 
     problems = []
@@ -81,34 +85,45 @@ def checkout(db: Session, user: User, notes: str | None) -> Order:
     if problems:
         raise BusinessRuleError("Some cart items cannot be fulfilled", problems)
 
+    priced = [price_line(products[i.product_id], i.quantity, company.discount_percent) for i in cart]
+    subtotal, tax, total = totals(priced)
+
+    credit = credit_position(db, company)
+    if credit.available is not None and total > credit.available:
+        raise BusinessRuleError(
+            "This order would exceed your company's credit limit",
+            {"credit_limit": credit.limit, "used": credit.used,
+             "available": max(credit.available, 0), "order_total": total},
+        )
+
     order = Order(
         order_number=f"TMP-{uuid.uuid4().hex[:12]}",
         company_id=user.company_id,
         placed_by_id=user.id,
         status=OrderStatus.PENDING,
         notes=notes,
-        subtotal=Decimal("0"),
-        tax_amount=Decimal("0"),
-        total=Decimal("0"),
+        subtotal=subtotal,
+        tax_amount=tax,
+        total=total,
     )
-    subtotal = Decimal("0")
-    for item in cart:
+    for item, line in zip(cart, priced):
         p = products[item.product_id]
-        lt = line_total(p.unit_price, item.quantity)
-        subtotal += lt
         order.items.append(
             OrderItem(
                 product_id=p.id,
                 sku=p.sku,
                 product_name=p.name,
-                unit_price=p.unit_price,
-                quantity=item.quantity,
-                line_total=lt,
+                list_price=line.list_price,
+                discount_percent=line.discount_percent,
+                unit_price=line.unit_price,
+                quantity=line.quantity,
+                line_total=line.line_total,
+                vat_rate=line.vat_rate,
+                tax_amount=line.tax_amount,
             )
         )
         p.stock_qty -= item.quantity
 
-    order.subtotal, order.tax_amount, order.total = totals(subtotal)
     db.add(order)
     db.flush()
     order.order_number = f"ORD-{order.id:06d}"

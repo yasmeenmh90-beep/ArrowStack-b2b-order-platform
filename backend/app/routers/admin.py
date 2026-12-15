@@ -97,6 +97,7 @@ def update_company(
         setattr(company, k, v)
     audit.record(db, user, "company.updated", "company", company.id, changes)
     db.commit()
+    db.refresh(company)  # return stored values (e.g. 7.50, not 7.5)
     return company
 
 

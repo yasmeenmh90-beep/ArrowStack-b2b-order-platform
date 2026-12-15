@@ -14,8 +14,10 @@ from app.models import ApprovalStatus, Company, Product, Role, User
 DEMO_PASSWORD = "Password123!"
 
 COMPANIES = [
-    {"name": "Cedar Street Cafe", "tax_id": "FR12345678901", "billing_address": "12 Rue du Cedre, Paris"},
-    {"name": "Northwind Hotels", "tax_id": "FR98765432109", "billing_address": "4 Avenue Nord, Lyon"},
+    {"name": "Cedar Street Cafe", "tax_id": "FR12345678901", "billing_address": "12 Rue du Cedre, Paris",
+     "discount_percent": Decimal("5"), "credit_limit": Decimal("5000")},
+    {"name": "Northwind Hotels", "tax_id": "FR98765432109", "billing_address": "4 Avenue Nord, Lyon",
+     "discount_percent": Decimal("10"), "credit_limit": None},
     # A self-service application waiting for admin review, so the approval flow can be demoed.
     {"name": "Harbour Bakery", "tax_id": "FR55512345678", "billing_address": "9 Quai du Port, Marseille",
      "approval_status": ApprovalStatus.PENDING},
@@ -29,17 +31,19 @@ USERS = [
     {"email": "owner@harbourbakery.test", "full_name": "Hana Owner", "role": Role.CUSTOMER, "company": "Harbour Bakery"},
 ]
 
+# VAT follows French rates: 5.5% for food and drink ingredients, 20% for everything else.
+FOOD, STANDARD = Decimal("0.055"), Decimal("0.20")
 PRODUCTS = [
-    ("COF-ARB-1KG", "Arabica Coffee Beans 1kg", "Beverages", "18.50", 240, 40),
-    ("COF-ESP-1KG", "Espresso Blend 1kg", "Beverages", "21.00", 25, 30),
-    ("TEA-GRN-100", "Green Tea Bags (100)", "Beverages", "6.75", 180, 25),
-    ("MLK-OAT-1L", "Oat Milk Barista 1L", "Dairy & Alternatives", "2.40", 600, 100),
-    ("MLK-WHL-1L", "Whole Milk 1L", "Dairy & Alternatives", "1.10", 0, 100),
-    ("CUP-PAP-12", "Paper Cups 12oz (1000)", "Packaging", "54.00", 60, 10),
-    ("LID-PAP-12", "Cup Lids 12oz (1000)", "Packaging", "31.00", 8, 10),
-    ("NAP-WHT-500", "White Napkins (500)", "Packaging", "9.90", 300, 50),
-    ("SUG-STK-1000", "Sugar Sticks (1000)", "Pantry", "14.20", 120, 20),
-    ("CLN-SAN-5L", "Surface Sanitiser 5L", "Cleaning", "23.80", 45, 10),
+    ("COF-ARB-1KG", "Arabica Coffee Beans 1kg", "Beverages", "18.50", 240, 40, FOOD),
+    ("COF-ESP-1KG", "Espresso Blend 1kg", "Beverages", "21.00", 25, 30, FOOD),
+    ("TEA-GRN-100", "Green Tea Bags (100)", "Beverages", "6.75", 180, 25, FOOD),
+    ("MLK-OAT-1L", "Oat Milk Barista 1L", "Dairy & Alternatives", "2.40", 600, 100, FOOD),
+    ("MLK-WHL-1L", "Whole Milk 1L", "Dairy & Alternatives", "1.10", 0, 100, FOOD),
+    ("CUP-PAP-12", "Paper Cups 12oz (1000)", "Packaging", "54.00", 60, 10, STANDARD),
+    ("LID-PAP-12", "Cup Lids 12oz (1000)", "Packaging", "31.00", 8, 10, STANDARD),
+    ("NAP-WHT-500", "White Napkins (500)", "Packaging", "9.90", 300, 50, STANDARD),
+    ("SUG-STK-1000", "Sugar Sticks (1000)", "Pantry", "14.20", 120, 20, FOOD),
+    ("CLN-SAN-5L", "Surface Sanitiser 5L", "Cleaning", "23.80", 45, 10, STANDARD),
 ]
 
 
@@ -67,12 +71,12 @@ def run() -> None:
                     )
                 )
 
-        for sku, name, cat, price, qty, threshold in PRODUCTS:
+        for sku, name, cat, price, qty, threshold, vat in PRODUCTS:
             if db.scalar(select(Product).where(Product.sku == sku)) is None:
                 db.add(
                     Product(
                         sku=sku, name=name, category=cat, unit_price=Decimal(price),
-                        stock_qty=qty, low_stock_threshold=threshold,
+                        stock_qty=qty, low_stock_threshold=threshold, vat_rate=vat,
                         description=f"{name} — wholesale pack.",
                     )
                 )

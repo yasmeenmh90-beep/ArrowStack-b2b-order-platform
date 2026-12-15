@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, money } from "../api";
+import { api, money, pct } from "../api";
 import { useCart } from "../cart";
 import { Icon } from "../components/icons";
 import { Empty, ErrorBox, PageHeader, Skeleton, useLoad, useToast } from "../components/ui";
@@ -71,13 +71,17 @@ export default function Cart() {
             <div className="table-scroll">
               <table className="table">
                 <thead>
-                  <tr><th>Product</th><th className="num">Unit price</th><th className="num">Quantity</th><th className="num">Line total</th><th /></tr>
+                  <tr><th>Product</th><th className="num">Unit price</th><th className="num hide-sm">VAT</th><th className="num">Quantity</th><th className="num">Line total</th><th /></tr>
                 </thead>
                 <tbody>
                   {c.items.map((i) => (
                     <tr key={i.id}>
                       <td><div className="cell-main">{i.product.name}</div><div className="sku">{i.product.sku}</div></td>
-                      <td className="num">{money(i.product.unit_price)}</td>
+                      <td className="num">
+                        {money(i.unit_price)}
+                        {i.unit_price !== i.list_price && <div className="cell-sub"><s>{money(i.list_price)}</s></div>}
+                      </td>
+                      <td className="num muted hide-sm">{pct(i.vat_rate)}</td>
                       <td className="num">
                         <Stepper value={i.quantity} max={Math.max(i.product.stock_qty, i.quantity)}
                           onChange={(v) => v !== i.quantity && mutate(() => api.patch<CartT>(`/cart/items/${i.id}`, { quantity: v }))} />
@@ -98,7 +102,8 @@ export default function Cart() {
           <aside className="card card-pad summary">
             <h2>Order summary</h2>
             <div className="sum-row"><span>Subtotal</span><span>{money(c.subtotal)}</span></div>
-            <div className="sum-row"><span>VAT (20%)</span><span>{money(c.tax_amount)}</span></div>
+            {Number(c.discount_percent) > 0 && <div className="sum-row small"><span>Includes your {pct(c.discount_percent, false)} trade discount</span><span /></div>}
+            <div className="sum-row"><span>VAT</span><span>{money(c.tax_amount)}</span></div>
             <div className="sum-row grand"><span>Total</span><span>{money(c.total)}</span></div>
             <label>
               Notes <span className="hint">PO number or delivery instructions (optional)</span>
@@ -107,6 +112,13 @@ export default function Cart() {
             <button className="btn primary block" disabled={busy || c.warnings.length > 0} onClick={checkout}>
               {busy ? "Placing order…" : "Place order"}
             </button>
+            {c.credit?.limit && (
+              <div className="credit-box">
+                <div className="sum-row small"><span>Credit limit</span><span>{money(c.credit.limit)}</span></div>
+                <div className="sum-row small"><span>Already committed</span><span>{money(c.credit.used)}</span></div>
+                <div className="sum-row small"><b>Available</b><b>{money(Math.max(0, Number(c.credit.available)))}</b></div>
+              </div>
+            )}
             <p className="muted small">Stock is reserved when you place the order. An invoice is issued once the order is approved.</p>
           </aside>
         </div>

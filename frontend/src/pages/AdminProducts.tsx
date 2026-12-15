@@ -1,11 +1,11 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { api, money } from "../api";
+import { api, money, pct } from "../api";
 import { Icon } from "../components/icons";
 import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, SearchInput, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
 import type { Page, Product } from "../types";
 
-const EMPTY = { sku: "", name: "", category: "", unit_price: "", stock_qty: "0", low_stock_threshold: "10" };
+const EMPTY = { sku: "", name: "", category: "", unit_price: "", vat_rate: "0.20", stock_qty: "0", low_stock_threshold: "10" };
 type Dialog = { kind: "stock" | "price" | "toggle"; product: Product } | null;
 
 export default function AdminProducts() {
@@ -28,11 +28,12 @@ export default function AdminProducts() {
   const [direction, setDirection] = useState("in");
   const [reason, setReason] = useState("");
   const [price, setPrice] = useState("");
+  const [vat, setVat] = useState("0.20");
   const act = useAction();
 
   const open = (kind: NonNullable<Dialog>["kind"], product: Product) => {
     setDialog({ kind, product });
-    setDelta(""); setReason(""); setDirection("in"); setPrice(product.unit_price);
+    setDelta(""); setReason(""); setDirection("in"); setPrice(product.unit_price); setVat(String(Number(product.vat_rate)));
     act.reset();
   };
   const close = () => setDialog(null);
@@ -62,8 +63,8 @@ export default function AdminProducts() {
         await api.post(`/products/${p.id}/stock-adjustments`, { delta: direction === "in" ? n : -n, reason });
         toast(`${p.sku} stock ${direction === "in" ? "increased" : "reduced"} by ${n}`);
       } else if (dialog.kind === "price") {
-        await api.patch(`/products/${p.id}`, { unit_price: price });
-        toast(`${p.sku} price updated to ${money(price)}`);
+        await api.patch(`/products/${p.id}`, { unit_price: price, vat_rate: vat });
+        toast(`${p.sku} updated: ${money(price)}, VAT ${pct(vat)}`);
       } else {
         await api.patch(`/products/${p.id}`, { is_active: !p.is_active });
         toast(`${p.sku} ${p.is_active ? "archived" : "restored"}`);
@@ -99,6 +100,12 @@ export default function AdminProducts() {
             <label>Product name<input required {...field("name")} /></label>
             <label>Category<input {...field("category")} list="cats" /></label>
             <label>Unit price (EUR)<input required type="number" step="0.01" min="0" {...field("unit_price")} /></label>
+            <label>VAT rate
+              <select value={form.vat_rate} onChange={(e) => setForm({ ...form, vat_rate: e.target.value })}>
+                <option value="0.20">20% standard</option><option value="0.10">10% intermediate</option>
+                <option value="0.055">5.5% food & drink</option><option value="0.021">2.1% special</option><option value="0">0% exempt</option>
+              </select>
+            </label>
             <label>Opening stock<input type="number" min="0" {...field("stock_qty")} /></label>
             <label>Reorder level<input type="number" min="0" {...field("low_stock_threshold")} /></label>
             <datalist id="cats">
@@ -126,7 +133,7 @@ export default function AdminProducts() {
             <div className="table-scroll">
               <table className="table">
                 <thead>
-                  <tr><th>Product</th><th className="hide-sm">Category</th><th className="num">Unit price</th><th className="num">On hand</th><th className="num hide-sm">Reorder at</th><th>Status</th><th /></tr>
+                  <tr><th>Product</th><th className="hide-sm">Category</th><th className="num">Unit price</th><th className="num hide-sm">VAT</th><th className="num">On hand</th><th className="num hide-sm">Reorder at</th><th>Status</th><th /></tr>
                 </thead>
                 <tbody>
                   {data.items.map((p) => (
@@ -137,13 +144,14 @@ export default function AdminProducts() {
                       </td>
                       <td className="muted hide-sm">{p.category}</td>
                       <td className="num">{money(p.unit_price)}</td>
+                      <td className="num muted hide-sm">{pct(p.vat_rate)}</td>
                       <td className="num cell-main">{p.stock_qty}</td>
                       <td className="num muted hide-sm">{p.low_stock_threshold}</td>
                       <td>{p.is_active ? <Badge value={p.stock_status} /> : <Badge value="ARCHIVED" text="Archived" tone="grey" />}</td>
                       <td>
                         <div className="row-actions">
                           <button className="btn small" onClick={() => open("stock", p)}>Adjust stock</button>
-                          <button className="icon-btn" title="Change price" aria-label={`Change price of ${p.sku}`} onClick={() => open("price", p)}><Icon.edit size={16} /></button>
+                          <button className="icon-btn" title="Edit price & VAT" aria-label={`Edit price and VAT of ${p.sku}`} onClick={() => open("price", p)}><Icon.edit size={16} /></button>
                           <button className="icon-btn" title={p.is_active ? "Archive" : "Restore"} aria-label={p.is_active ? `Archive ${p.sku}` : `Restore ${p.sku}`} onClick={() => open("toggle", p)}><Icon.power size={16} /></button>
                         </div>
                       </td>
@@ -173,9 +181,17 @@ export default function AdminProducts() {
         </Modal>
       )}
       {dialog && p && dialog.kind === "price" && (
-        <Modal title="Change unit price" submitLabel="Update price" busy={act.busy} error={act.error} onClose={close} onSubmit={submitDialog}>
-          <p><b>{p.name}</b> <span className="sku">{p.sku}</span>. Existing orders keep the price they were placed at.</p>
-          <label>Unit price (EUR)<input type="number" min="0" step="0.01" required autoFocus value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+        <Modal title="Edit price & VAT" submitLabel="Save" busy={act.busy} error={act.error} onClose={close} onSubmit={submitDialog}>
+          <p><b>{p.name}</b> <span className="sku">{p.sku}</span>. Existing orders keep the price and VAT they were placed at.</p>
+          <div className="two">
+            <label>List price (EUR)<input type="number" min="0" step="0.01" required autoFocus value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+            <label>VAT rate
+              <select value={vat} onChange={(e) => setVat(e.target.value)}>
+                <option value="0.2">20% standard</option><option value="0.1">10% intermediate</option>
+                <option value="0.055">5.5% food & drink</option><option value="0.021">2.1% special</option><option value="0">0% exempt</option>
+              </select>
+            </label>
+          </div>
         </Modal>
       )}
       {dialog && p && dialog.kind === "toggle" && (

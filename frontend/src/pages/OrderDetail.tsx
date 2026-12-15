@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, fmtDate, money } from "../api";
+import { api, fmtDate, money, pct } from "../api";
 import { Icon } from "../components/icons";
 import { Badge, ErrorBox, Modal, PageHeader, Skeleton, useAction, useLoad, useToast } from "../components/ui";
 import type { Order, OrderStatus } from "../types";
@@ -88,22 +88,26 @@ export default function OrderDetail() {
           <div className="table-scroll">
             <table className="table">
               <thead>
-                <tr><th>Product</th><th className="num">Unit price</th><th className="num">Qty</th><th className="num">Amount</th></tr>
+                <tr><th>Product</th><th className="num">Unit price</th><th className="num hide-sm">VAT</th><th className="num">Qty</th><th className="num">Amount</th></tr>
               </thead>
               <tbody>
                 {o.items.map((i) => (
                   <tr key={i.id}>
                     <td><div className="cell-main">{i.product_name}</div><div className="sku">{i.sku}</div></td>
-                    <td className="num">{money(i.unit_price)}</td>
+                    <td className="num">
+                      {money(i.unit_price)}
+                      {Number(i.discount_percent) > 0 && <div className="cell-sub"><s>{money(i.list_price)}</s> −{pct(i.discount_percent, false)}</div>}
+                    </td>
+                    <td className="num muted hide-sm">{pct(i.vat_rate)}</td>
                     <td className="num">{i.quantity}</td>
                     <td className="num cell-main">{money(i.line_total)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr><td colSpan={3} className="num muted">Subtotal</td><td className="num">{money(o.subtotal)}</td></tr>
-                <tr><td colSpan={3} className="num muted">VAT (20%)</td><td className="num">{money(o.tax_amount)}</td></tr>
-                <tr className="grand"><td colSpan={3} className="num">Total</td><td className="num">{money(o.total)}</td></tr>
+                <tr><td colSpan={4} className="num muted">Subtotal</td><td className="num">{money(o.subtotal)}</td></tr>
+                <tr><td colSpan={4} className="num muted">VAT</td><td className="num">{money(o.tax_amount)}</td></tr>
+                <tr className="grand"><td colSpan={4} className="num">Total</td><td className="num">{money(o.total)}</td></tr>
               </tfoot>
             </table>
           </div>

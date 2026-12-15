@@ -53,7 +53,7 @@ export default function Catalog() {
     <>
       <PageHeader
         title="Catalog"
-        subtitle="Wholesale prices per unit, excluding VAT. Availability updates live as other customers order."
+        subtitle="Prices per unit excluding VAT, with your company's negotiated discount applied. Availability updates live."
         actions={<Link className="btn" to="/cart"><Icon.cart size={16} /> View cart{count > 0 ? ` (${count})` : ""}</Link>}
       />
       <div className="toolbar">
@@ -75,7 +75,7 @@ export default function Catalog() {
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Product</th><th className="hide-sm">Category</th><th className="num">Unit price</th>
+                    <th>Product</th><th className="hide-sm">Category</th><th className="num">{rows.some((p) => p.your_price && p.your_price !== p.unit_price) ? "Your price" : "Unit price"}</th>
                     <th>Availability</th><th className="num">Quantity</th><th />
                   </tr>
                 </thead>
@@ -86,7 +86,10 @@ export default function Catalog() {
                       <tr key={p.id}>
                         <td><div className="cell-main">{p.name}</div><div className="sku">{p.sku}</div></td>
                         <td className="hide-sm muted">{p.category}</td>
-                        <td className="num cell-main">{money(p.unit_price)}</td>
+                        <td className="num">
+                          <div className="cell-main">{money(p.your_price ?? p.unit_price)}</div>
+                          {p.your_price && p.your_price !== p.unit_price && <div className="cell-sub"><s>{money(p.unit_price)}</s></div>}
+                        </td>
                         <td>
                           <Badge value={p.stock_status} />
                           <div className="cell-sub" style={{ marginTop: 2 }}>{out ? "Back soon" : `${p.stock_qty} available`}</div>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { api, fmtDate } from "../api";
+import { api, fmtDate, money, pct } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import { Badge, Empty, ErrorBox, Modal, PageHeader, Segmented, Skeleton, initials, useAction, useLoad, useToast } from "../components/ui";
@@ -21,6 +21,8 @@ export default function AdminAccounts() {
   const [cf, setCf] = useState({ name: "", tax_id: "" });
   const [reviewing, setReviewing] = useState<{ company: Company; decision: "approve" | "reject" } | null>(null);
   const [reason, setReason] = useState("");
+  const [terms, setTerms] = useState<{ company: Company; discount: string; limit: string } | null>(null);
+  const termsAction = useAction();
   const action = useAction();
   const review = useAction();
 
@@ -151,20 +153,25 @@ export default function AdminAccounts() {
           <div className="table-card">
             <div className="table-scroll">
               <table className="table">
-                <thead><tr><th>Company</th><th className="hide-sm">VAT number</th><th className="num">Buyers</th><th>Status</th><th /></tr></thead>
+                <thead><tr><th>Company</th><th className="hide-sm">VAT number</th><th className="num">Discount</th><th className="num">Credit limit</th><th className="num hide-sm">Buyers</th><th>Status</th><th /></tr></thead>
                 <tbody>
                   {customers.map((c) => (
                     <tr key={c.id} className={c.is_active && c.approval_status === "APPROVED" ? undefined : "inactive"}>
                       <td><div className="cell-main">{c.name}</div>{c.rejection_reason ? <div className="cell-sub">Rejected: {c.rejection_reason}</div> : c.billing_address && <div className="cell-sub">{c.billing_address}</div>}</td>
                       <td className="muted hide-sm">{c.tax_id ?? "—"}</td>
-                      <td className="num">{buyersOf(c.id).length}</td>
+                      <td className="num">{Number(c.discount_percent) ? pct(c.discount_percent, false) : <span className="muted">—</span>}</td>
+                      <td className="num">{c.credit_limit ? money(c.credit_limit) : <span className="muted">No limit</span>}</td>
+                      <td className="num hide-sm">{buyersOf(c.id).length}</td>
                       <td>{companyStatus(c)}</td>
                       <td className="num">
                         {c.approval_status === "APPROVED" && (
+                          <div className="row-actions">
+                          <button className="btn small" onClick={() => { termsAction.reset(); setTerms({ company: c, discount: String(Number(c.discount_percent)), limit: c.credit_limit ?? "" }); }}>Edit terms</button>
                           <button className="btn small ghost" disabled={action.busy}
                             onClick={() => toggle(`/companies/${c.id}`, c.is_active, c.name, companies.reload)}>
                             {c.is_active ? "Deactivate" : "Reactivate"}
                           </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -174,6 +181,26 @@ export default function AdminAccounts() {
             </div>
           </div>
         </>
+      )}
+
+      {terms && (
+        <Modal title={`Trading terms: ${terms.company.name}`} submitLabel="Save terms" busy={termsAction.busy} error={termsAction.error}
+          onClose={() => setTerms(null)}
+          onSubmit={() => termsAction.run(async () => {
+            await api.patch(`/companies/${terms.company.id}`, { discount_percent: terms.discount || "0", credit_limit: terms.limit === "" ? null : terms.limit });
+            toast(`Terms updated for ${terms.company.name}`);
+            companies.reload();
+          }, () => setTerms(null))}>
+          <p>Applies to new orders only. Existing orders keep the prices they were placed at.</p>
+          <div className="two">
+            <label>Discount (%) <span className="hint">0–50, off list price</span>
+              <input type="number" min="0" max="50" step="0.5" value={terms.discount} onChange={(e) => setTerms({ ...terms, discount: e.target.value })} />
+            </label>
+            <label>Credit limit (EUR) <span className="hint">Empty = no limit</span>
+              <input type="number" min="0" step="100" value={terms.limit} onChange={(e) => setTerms({ ...terms, limit: e.target.value })} />
+            </label>
+          </div>
+        </Modal>
       )}
 
       {/* ---------- Users ---------- */}

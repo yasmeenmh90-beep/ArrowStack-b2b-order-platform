@@ -10,6 +10,7 @@ from app.deps import get_current_user, staff_or_admin
 from app.models import Product, Role, User
 from app.schemas import Page, ProductCreate, ProductOut, ProductUpdate, StockAdjustment
 from app.services import audit
+from app.services.pricing import unit_price_for
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -42,7 +43,11 @@ def list_products(
         stmt = stmt.where(Product.stock_qty > Product.low_stock_threshold)
 
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
-    items = db.scalars(stmt.order_by(Product.name).offset((page - 1) * page_size).limit(page_size)).all()
+    rows = db.scalars(stmt.order_by(Product.name).offset((page - 1) * page_size).limit(page_size)).all()
+    items = [ProductOut.model_validate(p) for p in rows]
+    if user.role == Role.CUSTOMER:
+        for out in items:
+            out.your_price = unit_price_for(out.unit_price, user.company.discount_percent)
     return Page(items=items, total=total, page=page, page_size=page_size)
 
 
@@ -72,6 +77,7 @@ def create_product(body: ProductCreate, db: Session = Depends(get_db), user: Use
     db.flush()
     audit.record(db, user, "product.created", "product", p.id, body.model_dump())
     db.commit()
+    db.refresh(p)
     return p
 
 
@@ -88,6 +94,7 @@ def update_product(
         setattr(p, k, v)
     audit.record(db, user, "product.updated", "product", p.id, {"before": before, "after": changes})
     db.commit()
+    db.refresh(p)
     return p
 
 

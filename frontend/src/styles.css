@@ -356,6 +356,7 @@ a.stat:hover { border-color: #d0d5dd; text-decoration: none; }
 .cart-layout { display: grid; grid-template-columns: 1fr 340px; gap: 16px; align-items: start; }
 .summary { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 12px; }
 .sum-row { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.credit-box { background: var(--subtle); border: 1px solid var(--line-2); border-radius: var(--r-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
 .sum-row.grand { color: var(--ink); font-size: 17px; font-weight: 600; border-top: 1px solid var(--line); padding-top: 12px; }
 
 /* ---------- Admin ---------- */

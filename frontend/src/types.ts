@@ -30,6 +30,8 @@ export interface Company {
   reviewed_at: string | null;
   rejection_reason: string | null;
   created_at: string;
+  discount_percent: string;
+  credit_limit: string | null;
 }
 
 export interface Product {
@@ -39,10 +41,12 @@ export interface Product {
   description: string | null;
   category: string | null;
   unit_price: string;
+  vat_rate: string;
   stock_qty: number;
   low_stock_threshold: number;
   stock_status: StockStatus;
   is_active: boolean;
+  your_price: string | null;
 }
 
 export interface CartItem {
@@ -50,7 +54,18 @@ export interface CartItem {
   product_id: number;
   quantity: number;
   product: Product;
+  list_price: string;
+  discount_percent: string;
+  unit_price: string;
+  vat_rate: string;
   line_total: string;
+  tax_amount: string;
+}
+
+export interface Credit {
+  limit: string | null;
+  used: string;
+  available: string | null;
 }
 
 export interface Cart {
@@ -58,6 +73,8 @@ export interface Cart {
   subtotal: string;
   tax_amount: string;
   total: string;
+  discount_percent: string;
+  credit: Credit | null;
   warnings: string[];
 }
 
@@ -66,9 +83,13 @@ export interface OrderItem {
   product_id: number;
   sku: string;
   product_name: string;
+  list_price: string;
+  discount_percent: string;
   unit_price: string;
   quantity: number;
   line_total: string;
+  vat_rate: string;
+  tax_amount: string;
 }
 
 export interface OrderSummary {

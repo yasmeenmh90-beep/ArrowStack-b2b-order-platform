@@ -100,6 +100,12 @@ export function money(v: string | number): string {
   return new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(Number(v));
 }
 
+/** "0.0550" -> "5.5%", "0.2000" -> "20%" */
+export function pct(rate: string | number, isFraction = true): string {
+  const n = Number(rate) * (isFraction ? 100 : 1);
+  return `${Number.isInteger(n) ? n : n.toFixed(1).replace(/\.0$/, "")}%`;
+}
+
 export function fmtDate(v: string): string {
   return new Date(v).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 }

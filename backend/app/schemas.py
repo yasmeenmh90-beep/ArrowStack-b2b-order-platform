@@ -9,6 +9,8 @@ from app.models import ApprovalStatus, InvoiceStatus, OrderStatus, Role
 T = TypeVar("T")
 
 Money = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
+VatRate = Annotated[Decimal, Field(ge=0, le=1, max_digits=5, decimal_places=4)]
+Discount = Annotated[Decimal, Field(ge=0, le=50, max_digits=5, decimal_places=2)]
 
 
 class ORMModel(BaseModel):
@@ -76,6 +78,8 @@ class CompanyCreate(BaseModel):
     name: str = Field(min_length=2, max_length=200)
     tax_id: str | None = Field(default=None, max_length=50)
     billing_address: str | None = Field(default=None, max_length=1000)
+    discount_percent: Discount = Decimal("0")
+    credit_limit: Money | None = None
 
 
 class CompanyUpdate(BaseModel):
@@ -83,6 +87,8 @@ class CompanyUpdate(BaseModel):
     tax_id: str | None = Field(default=None, max_length=50)
     billing_address: str | None = Field(default=None, max_length=1000)
     is_active: bool | None = None
+    discount_percent: Discount | None = None
+    credit_limit: Money | None = None  # send null to remove the limit
 
 
 class CompanyOut(ORMModel):
@@ -95,6 +101,8 @@ class CompanyOut(ORMModel):
     reviewed_at: datetime | None
     rejection_reason: str | None
     created_at: datetime
+    discount_percent: Decimal
+    credit_limit: Decimal | None
 
 
 class CompanyReject(BaseModel):
@@ -132,6 +140,7 @@ class ProductCreate(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
     category: str | None = Field(default=None, max_length=100)
     unit_price: Money
+    vat_rate: VatRate = Decimal("0.20")
     stock_qty: int = Field(default=0, ge=0)
     low_stock_threshold: int = Field(default=10, ge=0)
 
@@ -146,6 +155,7 @@ class ProductUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
     category: str | None = Field(default=None, max_length=100)
     unit_price: Money | None = None
+    vat_rate: VatRate | None = None
     low_stock_threshold: int | None = Field(default=None, ge=0)
     is_active: bool | None = None
 
@@ -169,10 +179,12 @@ class ProductOut(ORMModel):
     description: str | None
     category: str | None
     unit_price: Decimal
+    vat_rate: Decimal
     stock_qty: int
     low_stock_threshold: int
     stock_status: str
     is_active: bool
+    your_price: Decimal | None = None  # customers only: list price after their discount
 
 
 # ---------- Cart ----------
@@ -190,7 +202,18 @@ class CartItemOut(ORMModel):
     product_id: int
     quantity: int
     product: ProductOut
+    list_price: Decimal
+    discount_percent: Decimal
+    unit_price: Decimal
+    vat_rate: Decimal
     line_total: Decimal
+    tax_amount: Decimal
+
+
+class CreditOut(BaseModel):
+    limit: Decimal | None
+    used: Decimal
+    available: Decimal | None
 
 
 class CartOut(BaseModel):
@@ -198,6 +221,8 @@ class CartOut(BaseModel):
     subtotal: Decimal
     tax_amount: Decimal
     total: Decimal
+    discount_percent: Decimal = Decimal("0")
+    credit: CreditOut | None = None
     warnings: list[str] = []
 
 
@@ -216,9 +241,13 @@ class OrderItemOut(ORMModel):
     product_id: int
     sku: str
     product_name: str
+    list_price: Decimal
+    discount_percent: Decimal
     unit_price: Decimal
     quantity: int
     line_total: Decimal
+    vat_rate: Decimal
+    tax_amount: Decimal
 
 
 class OrderSummaryOut(ORMModel):

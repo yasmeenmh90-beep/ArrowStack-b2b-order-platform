@@ -70,6 +70,10 @@ class Company(TimestampMixin, Base):
     """A client business that buys from the distributor."""
 
     __tablename__ = "companies"
+    __table_args__ = (
+        CheckConstraint("discount_percent >= 0 AND discount_percent <= 50", name="ck_company_discount_range"),
+        CheckConstraint("credit_limit IS NULL OR credit_limit >= 0", name="ck_company_credit_non_negative"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200), unique=True, nullable=False)
@@ -86,6 +90,11 @@ class Company(TimestampMixin, Base):
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rejection_reason: Mapped[str | None] = mapped_column(Text)
+    # Negotiated terms. credit_limit NULL = no limit.
+    discount_percent: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), default=Decimal("0"), server_default="0", nullable=False
+    )
+    credit_limit: Mapped[Decimal | None] = mapped_column(MONEY)
 
     users: Mapped[list["User"]] = relationship(back_populates="company")
 
@@ -116,6 +125,7 @@ class Product(TimestampMixin, Base):
         CheckConstraint("unit_price >= 0", name="ck_product_price_non_negative"),
         CheckConstraint("stock_qty >= 0", name="ck_product_stock_non_negative"),
         CheckConstraint("low_stock_threshold >= 0", name="ck_product_threshold_non_negative"),
+        CheckConstraint("vat_rate >= 0 AND vat_rate <= 1", name="ck_product_vat_range"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -123,7 +133,10 @@ class Product(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     category: Mapped[str | None] = mapped_column(String(100), index=True)
-    unit_price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    unit_price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)  # list price, excl. VAT
+    vat_rate: Mapped[Decimal] = mapped_column(
+        Numeric(5, 4), default=Decimal("0.20"), server_default="0.20", nullable=False
+    )
     stock_qty: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     low_stock_threshold: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
@@ -201,9 +214,13 @@ class OrderItem(Base):
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), nullable=False)
     sku: Mapped[str] = mapped_column(String(64), nullable=False)
     product_name: Mapped[str] = mapped_column(String(200), nullable=False)
-    unit_price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    list_price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    discount_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("0"), nullable=False)
+    unit_price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)  # net, after discount
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
-    line_total: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    line_total: Mapped[Decimal] = mapped_column(MONEY, nullable=False)  # net
+    vat_rate: Mapped[Decimal] = mapped_column(Numeric(5, 4), nullable=False)
+    tax_amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
 
     order: Mapped[Order] = relationship(back_populates="items")
 

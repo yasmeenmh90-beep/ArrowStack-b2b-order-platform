@@ -63,7 +63,9 @@ def load() -> None:
             lt = (p.unit_price * qty).quantize(Decimal("0.01"))
             subtotal += lt
             items.append(dict(order_id=n, product_id=p.id, sku=p.sku, product_name=p.name,
-                              unit_price=p.unit_price, quantity=qty, line_total=lt))
+                              list_price=p.unit_price, discount_percent=Decimal("0"), unit_price=p.unit_price,
+                              quantity=qty, line_total=lt, vat_rate=Decimal("0.20"),
+                              tax_amount=(lt * Decimal("0.20")).quantize(Decimal("0.01"))))
         tax = (subtotal * Decimal("0.20")).quantize(Decimal("0.01"))
         status = rng.choice(statuses)
         orders.append(dict(id=n, order_number=f"ORD-{n:06d}", company_id=c.id, placed_by_id=buyers[c.id],
