@@ -23,14 +23,19 @@ backend/app/
 ├── core/
 │   ├── config.py      settings from env (.env) via pydantic-settings
 │   ├── security.py    bcrypt password hashing, JWT encode/decode
-│   └── errors.py      AppError hierarchy + one JSON error format
+│   ├── errors.py      AppError hierarchy + one JSON error format
+│   └── ratelimit.py   In-memory sliding-window rate limiter
 ├── db.py              engine, session factory, get_db dependency
 ├── models.py          SQLAlchemy 2.0 models and enums
 ├── schemas.py         Pydantic request/response models (validation lives here)
 ├── deps.py            get_current_user, require_roles(...)
 ├── services/
 │   ├── orders.py      checkout, status machine, invoicing, restocking
-│   ├── pricing.py     Decimal money helpers, VAT
+│   ├── pricing.py     Per-line VAT, customer discount, credit position
+│   ├── sessions.py    Refresh tokens: issue, rotate with reuse detection, revoke
+│   ├── email.py       Console/SMTP email backends + templates
+│   ├── product_import.py  CSV validation and all-or-nothing import
+│   ├── invoice_pdf.py PDF rendering (fpdf2)
 │   └── audit.py       audit.record(...) — joins the caller's transaction
 ├── routers/           auth, admin (users/companies), products, cart, orders (+invoices, dashboard), audit
 └── seed.py            idempotent demo data
@@ -51,10 +56,11 @@ users     1───* audit_logs
 | Table | Notes |
 |---|---|
 | `companies` | `approval_status` `PENDING / APPROVED / REJECTED` (default `APPROVED`), `reviewed_at`, `rejection_reason` |
-| `products` | `sku` unique; CHECK `stock_qty >= 0`, `unit_price >= 0` |
+| `products` | `sku` unique; `vat_rate` 0–1; CHECK `stock_qty >= 0`, `unit_price >= 0` |
+| `refresh_tokens` | SHA-256 hash, family id, expiry, revoked time |
 | `cart_items` | unique `(user_id, product_id)` — adding again merges the line |
 | `orders` | `order_number` = `ORD-{id:06d}`; status indexed |
-| `order_items` | snapshot of sku, name, unit price, line total |
+| `order_items` | snapshot of sku, name, list price, discount, net unit price, VAT rate, tax, line total |
 | `invoices` | one per order (unique `order_id`); `INV-{id:06d}`; `UNPAID / PAID / VOID` |
 | `audit_logs` | actor id + email copy, action, entity, JSON details, timestamp |
 
@@ -85,6 +91,11 @@ Checkout runs in one transaction:
 A second checkout for the same products waits at step 2, then sees the reduced stock. The database CHECK `stock_qty >= 0` is a second line of defence. `test_concurrent_checkouts_never_oversell` races two threads for the last 5 units and asserts exactly one 201 and one 422.
 
 ## Security
+
+Full details: [`security.md`](security.md). Summary:
+
+- 15-minute access token in memory; rotating refresh token (httpOnly, SameSite=Strict cookie) with reuse detection.
+- Rate limits on login, signup and verification emails.
 
 - Passwords hashed with bcrypt; never returned by the API.
 - JWT (HS256) with `sub`, `role`, `exp`; secret from env. Every request re-loads the user, so deactivating a user or company takes effect immediately, not when the token expires.

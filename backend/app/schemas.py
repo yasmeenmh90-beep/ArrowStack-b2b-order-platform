@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Generic, TypeVar
@@ -145,7 +146,7 @@ class UserOut(ORMModel):
 
 # ---------- Products ----------
 class ProductCreate(BaseModel):
-    sku: str = Field(min_length=2, max_length=64, pattern=r"^[A-Za-z0-9\-_]+$")
+    sku: str = Field(min_length=2, max_length=64)
     name: str = Field(min_length=2, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     category: str | None = Field(default=None, max_length=100)
@@ -157,6 +158,8 @@ class ProductCreate(BaseModel):
     @field_validator("sku")
     @classmethod
     def upper_sku(cls, v: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9\-_]+", v):
+            raise ValueError("use only letters, numbers, hyphens and underscores (no spaces)")
         return v.upper()
 
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { download, uploadFile } from "../api";
-import { ErrorBox, Modal, useAction } from "../components/ui";
+import { Modal, useAction } from "../components/ui";
 
 type Report = {
   dry_run: boolean;
@@ -59,7 +59,7 @@ export default function ImportProducts({ onClose, onDone }: { onClose: () => voi
       )}
       {report && !ok && (
         <>
-          <ErrorBox error={new Error(`${report.errors.length} problem${report.errors.length > 1 ? "s" : ""} found. Nothing has been imported. Fix the file and check again.`)} />
+          <div className="alert error" role="alert"><span className="grow">{report.errors.length} problem{report.errors.length > 1 ? "s" : ""} found. Nothing has been imported. Fix the file and check again.</span></div>
           <div className="table-card" style={{ maxHeight: 220, overflowY: "auto", marginBottom: 0 }}>
             <table className="table">
               <thead><tr><th>Row</th><th>SKU</th><th>Column</th><th>Problem</th></tr></thead>

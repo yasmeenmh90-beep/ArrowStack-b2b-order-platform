@@ -26,7 +26,8 @@ All data is simulated. No real companies, customers or payment systems are invol
 
 ### In scope (v1)
 - JWT login, three roles, role-based API and UI access
-- Self-service trade-account application with admin approval (added Week 2)
+- Self-service trade-account application with email verification and admin approval (added Week 2)
+- Per-product VAT, per-customer discount and credit limit; CSV product import; invoice PDFs; refresh-token sessions and rate limiting (added Week 3)
 - Client companies with one or more customer users; data isolated per company
 - Product catalog with SKU, category, price, stock quantity, low-stock threshold
 - Per-user cart with live stock checks
@@ -39,10 +40,10 @@ All data is simulated. No real companies, customers or payment systems are invol
 
 ### Out of scope (v1)
 - Real payments, PDF invoices, emails/notifications
-- Customer-specific price lists, discounts, credit limits
+- Customer-specific price lists per product (a single discount % per customer is supported)
 - Partial shipments, back-orders, returns
 - Multi-warehouse stock
-- Password reset and email verification
+- Password reset and MFA
 
 ## 4. Inputs and outputs
 
@@ -69,7 +70,11 @@ All data is simulated. No real companies, customers or payment systems are invol
 | BR-9 | Only admins mark invoices paid; only `UNPAID` invoices can be paid. |
 | BR-10 | Every state change writes an audit entry in the same transaction as the change. |
 | BR-11 | Money is stored as `NUMERIC(12,2)` and calculated with `Decimal`, rounded half-up to cents. |
-| BR-12 | Self-service signup creates a `PENDING` company and one `CUSTOMER` user; the role is never taken from the request. Pending or rejected companies' users cannot sign in or use existing tokens. Only admins approve or reject, only once, and a rejection needs a reason. Companies created by an admin are approved immediately. |
+| BR-12 | Self-service signup creates a `PENDING` company and one `CUSTOMER` user who must confirm their email before an admin can approve; the role is never taken from the request. Pending or rejected companies' users cannot sign in or use existing tokens. Only admins approve or reject, only once, and a rejection needs a reason. Companies created by an admin are approved immediately. |
+| BR-13 | Each product has a VAT rate (0–100%); tax is calculated per line and summed. Each customer may have a discount (0–50%) off list price. Order lines snapshot list price, discount, net price, VAT rate and tax. |
+| BR-14 | If a customer has a credit limit, checkout is refused when unpaid invoices + pending orders + the new order would exceed it. The company row is locked during checkout so concurrent orders can't both pass. |
+| BR-15 | CSV import is all-or-nothing and never changes the stock of existing products (stock changes need a reason via a stock adjustment). |
+| BR-16 | Sessions: 15-minute access tokens; refresh tokens rotate on use, and reusing an old one revokes the session. Login, signup and verification emails are rate limited. |
 
 ## 6. Acceptance criteria
 
@@ -93,6 +98,11 @@ Each criterion maps to automated evidence in `backend/tests/` (see `docs/test-ev
 | AC-14 | Migrations apply and roll back cleanly on PostgreSQL | `alembic upgrade head` / `downgrade base` / `check` (see test evidence) |
 | AC-15 | The UI supports the full customer → staff → admin flow | Browser smoke test + screenshots in `docs/screenshots/` |
 | AC-16 | A business can apply for an account; it cannot sign in until approved; duplicate email/company and weak passwords are rejected with field-level errors | `test_registration.py` |
+| AC-18 | Discount and per-product VAT are applied in catalog, cart, order and invoice; credit limit blocks checkout and frees up when invoices are paid | `test_pricing.py` |
+| AC-19 | Refresh tokens rotate, reuse revokes the session, logout revokes; failed logins and signups are rate limited | `test_sessions_and_limits.py` |
+| AC-20 | Applicants must confirm their email before approval; approval/rejection emails are sent | `test_registration.py` |
+| AC-21 | CSV import validates every row and writes nothing on error; invoice PDF downloads for the owning company only | `test_import_and_pdf.py` |
+| AC-22 | Invoice list stays fast at 10,000 orders | `docs/performance.md` (325 ms → 7.5 ms) |
 | AC-17 | Admin approval lets the buyer sign in and order; rejection blocks sign-in and shows the reason; staff cannot decide | `test_admin_approves_then_buyer_can_order`, `test_rejected_application_shows_reason` |
 
 ## 7. Success metrics

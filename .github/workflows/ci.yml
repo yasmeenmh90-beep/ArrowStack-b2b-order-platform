@@ -55,7 +55,7 @@ jobs:
         run: pytest -v
 
   frontend:
-    name: Frontend typecheck + build
+    name: Frontend unit tests + typecheck + build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -68,6 +68,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Unit tests (Vitest + Testing Library)
+        run: npm test
       - run: npm run build
 
   e2e:
@@ -117,7 +119,9 @@ jobs:
             sleep 2
           done
           echo "Servers did not start"; cat /tmp/api.log /tmp/vite.log; exit 1
-      - name: Run browser flow (signup, approval, order lifecycle, isolation)
+      - name: Run browser flow (signup, email verification, approval, pricing, order lifecycle, CSV import, PDF, isolation)
+        env:
+          API_LOG: /tmp/api.log
         run: python scripts/smoke_test.py
       - name: Upload screenshots
         if: always()

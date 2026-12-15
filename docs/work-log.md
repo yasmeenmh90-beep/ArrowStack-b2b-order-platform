@@ -32,6 +32,13 @@ Dated record of progress, as required by the submission rules. Add an entry each
 - Added GitHub Actions CI with three jobs: backend (migrations up/check/down/up, seed idempotency, 36 tests on PostgreSQL), frontend (typecheck + build), and end-to-end (Playwright browser flow against running servers, screenshots uploaded as an artifact).
 - The smoke test now exits with an error on any browser console error, so CI fails on it instead of only printing it.
 - Ran every CI step locally from a clean database and a clean `npm ci`: all pass.
+- **Performance** (extension challenge): loaded 10,000 orders, measured, found the unpaginated invoice list was the bottleneck (325 ms, 1.9 MB). Paginated it, added a summary endpoint and query-matching indexes (migration 0003): 7.5 ms, 6.5 KB. Write-up in `docs/performance.md`.
+- **Pricing**: per-product VAT, per-customer discount and credit limit, enforced at checkout with a company row lock (migration 0004, backfills existing order lines).
+- **Security**: 15-minute in-memory access token, rotating refresh token in an httpOnly cookie with reuse detection, logout revocation, rate limits on login, signup and resend (migration 0005). `docs/security.md`.
+- **Email**: confirmation link on signup, approval/rejection emails to applicants, new-application emails to admins; Mailpit added to Docker (migration 0006 marks existing users as verified).
+- **CSV product import** (dry run, all-or-nothing, row-level report) and **invoice PDFs** (VAT by rate).
+- **Frontend unit tests**: 17 Vitest + Testing Library tests, including token refresh-and-retry and the signup/login error states; added to CI.
+- Tests caught three real bugs (Decimal in error details → 500, stale PATCH responses, the invoice-list bottleneck); all fixed. Backend 62 tests, frontend 17, browser flow extended to cover every new feature: all pass.
 
 ## Week 4 — Finalisation, documentation, presentation
 _To fill in._

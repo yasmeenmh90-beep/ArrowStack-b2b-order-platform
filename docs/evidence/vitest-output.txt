@@ -1,0 +1,18 @@
+ ✓ src/__tests__/auth-pages.test.tsx > Login > explains a pending application instead of 'invalid credentials' 246ms
+ ✓ src/__tests__/auth-pages.test.tsx > Login > offers to resend the confirmation email when unverified 158ms
+ ✓ src/__tests__/auth-pages.test.tsx > Signup > blocks submit while passwords don't match 262ms
+ ✓ src/__tests__/auth-pages.test.tsx > Signup > shows API field errors next to the right input 290ms
+ ✓ src/__tests__/auth-pages.test.tsx > Signup > tells the applicant to check their inbox after submitting 215ms
+ ✓ src/__tests__/ui.test.tsx > Badge > shows a readable label for known statuses 26ms
+ ✓ src/__tests__/ui.test.tsx > Pager > shows the visible range and disables Previous on the first page 58ms
+ ✓ src/__tests__/ui.test.tsx > Pager > handles the last partial page and hides buttons for a single page 10ms
+ ✓ src/__tests__/ui.test.tsx > Segmented > marks the selected option and reports changes 12ms
+ ✓ src/__tests__/api.test.ts > formatting > formats VAT rates and discounts as percentages 2ms
+ ✓ src/__tests__/api.test.ts > formatting > formats money in euros 11ms
+ ✓ src/__tests__/api.test.ts > describeError > lists field-level validation errors 0ms
+ ✓ src/__tests__/api.test.ts > describeError > explains stock problems with requested vs available 0ms
+ ✓ src/__tests__/api.test.ts > describeError > tells the user how long to wait when rate limited 0ms
+ ✓ src/__tests__/api.test.ts > request with expired access token > refreshes once and retries the original request 4ms
+ ✓ src/__tests__/api.test.ts > request with expired access token > gives up and surfaces the 401 if refresh fails 1ms
+ ✓ src/__tests__/api.test.ts > request with expired access token > never stores the token in localStorage 0ms
+      Tests  17 passed (17)

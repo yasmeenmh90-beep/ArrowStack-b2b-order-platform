@@ -1,9 +1,23 @@
-# alembic migration check 2026-12-14T18:50:44Z
+# alembic migration check 2026-12-15T10:06:02Z
 INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema
 INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, company approval status
+INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, performance indexes
+INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, pricing vat discounts credit
+INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, refresh tokens
+INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, email verification
+No new upgrade operations detected.
+INFO  [alembic.runtime.migration] Running downgrade 0006 -> 0005, email verification
+INFO  [alembic.runtime.migration] Running downgrade 0005 -> 0004, refresh tokens
+INFO  [alembic.runtime.migration] Running downgrade 0004 -> 0003, pricing vat discounts credit
+INFO  [alembic.runtime.migration] Running downgrade 0003 -> 0002, performance indexes
 INFO  [alembic.runtime.migration] Running downgrade 0002 -> 0001, company approval status
 INFO  [alembic.runtime.migration] Running downgrade 0001 -> , initial schema
 INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema
 INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, company approval status
-No new upgrade operations detected.
-# 0002 on existing data: pre-existing companies default to APPROVED (verified manually)
+INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, performance indexes
+INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, pricing vat discounts credit
+INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, refresh tokens
+INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, email verification
+Seed complete. Demo password for all users: Password123!
+Seed complete. Demo password for all users: Password123!
+# Backfills verified separately on legacy rows: 0002 (companies -> APPROVED), 0004 (order lines -> list price, 20% VAT), 0006 (existing users -> email verified)
