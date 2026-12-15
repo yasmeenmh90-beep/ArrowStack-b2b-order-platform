@@ -1,6 +1,6 @@
 # B2B Order Management Platform
 
-[![CI](https://github.com/yasmeenmh90-beep/b2b-order-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/yasmeenmh90-beep/b2b-order-platform/actions/workflows/ci.yml)
+[![CI](https://github.com/yasmeenmh90-beep/ArrowStack-b2b-order-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/yasmeenmh90-beep/ArrowStack-b2b-order-platform/actions/workflows/ci.yml)
 
 A multi-role ordering system for a simulated wholesale distributor (**ArrowDistrib**). Businesses apply for a trade account, and once approved they browse a live catalog and place orders. Distributor staff approve and ship orders. Admins review applications and manage accounts, invoices and the audit trail.
 
