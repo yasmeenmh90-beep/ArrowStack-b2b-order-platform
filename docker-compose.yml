@@ -1,5 +1,6 @@
 services:
   db:
+    restart: unless-stopped  # start again automatically when Docker Desktop starts
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: b2b
@@ -14,6 +15,7 @@ services:
       retries: 10
 
   backend:
+    restart: unless-stopped  # start again automatically when Docker Desktop starts
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://b2b:${POSTGRES_PASSWORD:-b2b}@db:5432/b2b_orders
@@ -34,11 +36,13 @@ services:
 
   # Catches every email the app sends. Open http://localhost:8025 to read them.
   mailpit:
+    restart: unless-stopped  # start again automatically when Docker Desktop starts
     image: axllent/mailpit:latest
     ports:
       - "8025:8025"
 
   frontend:
+    restart: unless-stopped  # start again automatically when Docker Desktop starts
     build: ./frontend
     depends_on:
       - backend
