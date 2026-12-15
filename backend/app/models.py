@@ -9,12 +9,14 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -152,6 +154,16 @@ class CartItem(TimestampMixin, Base):
 
 class Order(TimestampMixin, Base):
     __tablename__ = "orders"
+    # Each index matches a list query's filter + sort, so Postgres reads the first
+    # page straight from the index instead of scanning and sorting the whole table.
+    __table_args__ = (
+        Index("ix_orders_recent", text("created_at DESC"), text("id DESC")),
+        Index("ix_orders_company_recent", "company_id", text("created_at DESC"), text("id DESC")),
+        Index("ix_orders_status_recent", "status", text("created_at DESC"), text("id DESC")),
+        # Trigram index so "contains" search on order numbers doesn't scan the table.
+        Index("ix_orders_number_trgm", "order_number", postgresql_using="gin",
+              postgresql_ops={"order_number": "gin_trgm_ops"}),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     order_number: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)
@@ -179,7 +191,10 @@ class OrderItem(Base):
     never change historical orders or invoices."""
 
     __tablename__ = "order_items"
-    __table_args__ = (CheckConstraint("quantity > 0", name="ck_order_item_quantity_positive"),)
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_order_item_quantity_positive"),
+        Index("ix_order_items_order_id", "order_id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), nullable=False)
@@ -195,6 +210,10 @@ class OrderItem(Base):
 
 class Invoice(TimestampMixin, Base):
     __tablename__ = "invoices"
+    __table_args__ = (
+        Index("ix_invoices_status_due", "status", "due_on"),
+        Index("ix_invoices_company_recent", "company_id", text("id DESC")),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     invoice_number: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)

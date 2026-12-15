@@ -12,6 +12,7 @@ from app.schemas import (
     CheckoutRequest,
     DashboardStats,
     InvoiceOut,
+    InvoiceSummary,
     OrderItemOut,
     OrderOut,
     OrderStatusChange,
@@ -126,18 +127,50 @@ def change_order_status(
 
 
 # ---------- Invoices ----------
-@router.get("/invoices", response_model=list[InvoiceOut])
+def _invoice_scope(user: User):
+    return [Invoice.company_id == user.company_id] if user.role == Role.CUSTOMER else []
+
+
+@router.get("/invoices", response_model=Page[InvoiceOut])
 def list_invoices(
     status: InvoiceStatus | None = None,
+    overdue: bool = False,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=100),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    stmt = select(Invoice).options(selectinload(Invoice.order), selectinload(Invoice.company))
-    if user.role == Role.CUSTOMER:
-        stmt = stmt.where(Invoice.company_id == user.company_id)
+    # Paginated: an unpaginated list was the main bottleneck at 10k orders
+    # (see docs/performance.md).
+    conds = _invoice_scope(user)
     if status:
-        stmt = stmt.where(Invoice.status == status)
-    return [to_invoice_out(i) for i in db.scalars(stmt.order_by(Invoice.id.desc())).all()]
+        conds.append(Invoice.status == status)
+    if overdue:
+        conds += [Invoice.status == InvoiceStatus.UNPAID, Invoice.due_on < date.today()]
+    total = db.scalar(select(func.count()).select_from(Invoice).where(*conds))
+    rows = db.scalars(
+        select(Invoice).where(*conds)
+        .options(selectinload(Invoice.order), selectinload(Invoice.company))
+        .order_by(Invoice.id.desc()).offset((page - 1) * page_size).limit(page_size)
+    ).all()
+    return Page(items=[to_invoice_out(i) for i in rows], total=total, page=page, page_size=page_size)
+
+
+@router.get("/invoices/summary", response_model=InvoiceSummary)
+def invoice_summary(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Counts and outstanding amount, computed in one aggregate query."""
+    unpaid = Invoice.status == InvoiceStatus.UNPAID
+    row = db.execute(
+        select(
+            func.count(),
+            func.count().filter(unpaid),
+            func.count().filter(Invoice.status == InvoiceStatus.PAID),
+            func.count().filter(Invoice.status == InvoiceStatus.VOID),
+            func.count().filter(unpaid, Invoice.due_on < date.today()),
+            func.coalesce(func.sum(Invoice.amount).filter(unpaid), 0),
+        ).select_from(Invoice).where(*_invoice_scope(user))
+    ).one()
+    return InvoiceSummary(total=row[0], unpaid=row[1], paid=row[2], void=row[3], overdue=row[4], outstanding_amount=row[5])
 
 
 @router.get("/invoices/{invoice_id}", response_model=InvoiceOut)

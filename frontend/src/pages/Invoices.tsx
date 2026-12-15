@@ -3,8 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, money } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
-import { Badge, Empty, ErrorBox, Modal, PageHeader, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
-import type { Invoice } from "../types";
+import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
+import type { Invoice, InvoiceSummary, Page } from "../types";
 
 const fmtDay = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -14,32 +14,33 @@ export default function Invoices() {
   const [params] = useSearchParams();
   const highlight = Number(params.get("highlight"));
   const [status, setStatus] = useState(params.get("status") ?? "");
-  // Load everything once and filter locally so the counts stay accurate.
-  const invoices = useLoad(() => api.get<Invoice[]>("/invoices"), []);
+  const [page, setPage] = useState(1);
+  const query = new URLSearchParams({ page: String(page), page_size: "25" });
+  if (status === "OVERDUE") query.set("overdue", "true");
+  else if (status) query.set("status", status);
+  const invoices = useLoad(() => api.get<Page<Invoice>>(`/invoices?${query}`), [status, page]);
+  const summary = useLoad(() => api.get<InvoiceSummary>("/invoices/summary"), []);
   const [paying, setPaying] = useState<Invoice | null>(null);
   const action = useAction();
   const isAdmin = hasRole("ADMIN");
   const internal = hasRole("ADMIN", "STAFF");
 
-  const all = invoices.data ?? [];
-  const n = (s: string) => all.filter((i) => i.status === s).length;
-  const rows = status ? all.filter((i) => i.status === status) : all;
-  const outstanding = all.filter((i) => i.status === "UNPAID").reduce((s, i) => s + Number(i.amount), 0);
-  const overdue = all.filter((i) => i.is_overdue).length;
+  const rows = invoices.data?.items ?? [];
+  const sm = summary.data;
 
   return (
     <>
       <PageHeader title="Invoices" subtitle="Invoices are issued automatically when an order is approved. Payment terms: 30 days." />
-      {invoices.data && (
+      {sm && (
         <div className="stats" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-          <div className="stat"><div className="stat-label">Outstanding</div><div className="stat-value">{money(outstanding)}</div><div className="stat-foot">{n("UNPAID")} unpaid invoices</div></div>
-          <div className={`stat ${overdue ? "bad" : ""}`}><div className="stat-label">Overdue</div><div className="stat-value">{overdue}</div><div className="stat-foot">Past the due date</div></div>
-          <div className="stat"><div className="stat-label">Paid</div><div className="stat-value">{n("PAID")}</div><div className="stat-foot">All time</div></div>
+          <div className="stat"><div className="stat-label">Outstanding</div><div className="stat-value">{money(sm.outstanding_amount)}</div><div className="stat-foot">{sm.unpaid} unpaid invoices</div></div>
+          <div className={`stat ${sm.overdue ? "bad" : ""}`}><div className="stat-label">Overdue</div><div className="stat-value">{sm.overdue}</div><div className="stat-foot">Past the due date</div></div>
+          <div className="stat"><div className="stat-label">Paid</div><div className="stat-value">{sm.paid}</div><div className="stat-foot">All time</div></div>
         </div>
       )}
       <div className="toolbar">
-        <Segmented label="Status" value={status} onChange={setStatus}
-          options={[["", "All", all.length], ["UNPAID", "Unpaid", n("UNPAID")], ["PAID", "Paid", n("PAID")], ["VOID", "Void", n("VOID")]]} />
+        <Segmented label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
+          options={[["", "All", sm?.total], ["UNPAID", "Unpaid", sm?.unpaid], ["OVERDUE", "Overdue", sm?.overdue], ["PAID", "Paid", sm?.paid], ["VOID", "Void", sm?.void]]} />
       </div>
       <ErrorBox error={invoices.error} />
       {invoices.loading && !invoices.data && <Skeleton />}
@@ -77,6 +78,7 @@ export default function Invoices() {
               </table>
             </div>
           )}
+          <Pager page={page} total={invoices.data.total} pageSize={invoices.data.page_size} onPage={setPage} noun="invoices" />
         </div>
       )}
 
@@ -91,6 +93,7 @@ export default function Invoices() {
             await api.post(`/invoices/${paying.id}/pay`);
             toast(`Payment recorded for ${paying.invoice_number}`);
             invoices.reload();
+            summary.reload();
           }, () => setPaying(null))}
         >
           <p>Confirm that <b>{paying.company_name}</b> has paid <b>{money(paying.amount)}</b>. The invoice will be marked as paid.</p>

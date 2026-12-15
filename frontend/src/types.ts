@@ -128,3 +128,12 @@ export interface DashboardStats {
   overdue_invoices: number;
   pending_applications: number;
 }
+
+export interface InvoiceSummary {
+  total: number;
+  unpaid: number;
+  paid: number;
+  void: number;
+  overdue: number;
+  outstanding_amount: string;
+}

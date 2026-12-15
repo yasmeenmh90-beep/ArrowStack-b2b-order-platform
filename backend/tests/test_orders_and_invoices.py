@@ -135,7 +135,8 @@ def test_tenant_isolation_between_companies(client, auth, seed):
     assert client.get(f"/api/v1/orders/{oid}", headers=auth["beta"]).status_code == 404
     assert client.get(f"/api/v1/invoices/{inv_id}", headers=auth["beta"]).status_code == 404
     assert client.get("/api/v1/orders", headers=auth["beta"]).json()["total"] == 0
-    assert client.get("/api/v1/invoices", headers=auth["beta"]).json() == []
+    assert client.get("/api/v1/invoices", headers=auth["beta"]).json()["total"] == 0
+    assert client.get("/api/v1/invoices/summary", headers=auth["beta"]).json()["total"] == 0
     r = client.post(f"/api/v1/orders/{oid}/status", json={"status": "CANCELLED", "reason": "x"},
                     headers=auth["beta"])
     assert r.status_code == 404
@@ -172,3 +173,19 @@ def test_dashboard_counts(client, auth, seed):
     stats = client.get("/api/v1/dashboard", headers=auth["admin"]).json()
     assert stats["orders_by_status"]["PENDING"] == 1
     assert stats["low_stock_products"] == 1  # CUPS (5 <= 10)
+
+
+def test_invoice_list_is_paginated_and_summary_matches(client, auth, seed):
+    beans = seed["products"]["beans"].id
+    for _ in range(3):
+        _fill_cart(client, auth["acme"], beans, 1)
+        oid = _place(client, auth["acme"]).json()["id"]
+        client.post(f"/api/v1/orders/{oid}/status", json={"status": "APPROVED"}, headers=auth["staff"])
+    page = client.get("/api/v1/invoices?page_size=2", headers=auth["acme"]).json()
+    assert page["total"] == 3 and len(page["items"]) == 2
+    first_id = page["items"][0]["id"]
+    client.post(f"/api/v1/invoices/{first_id}/pay", headers=auth["admin"])
+    s = client.get("/api/v1/invoices/summary", headers=auth["acme"]).json()
+    assert (s["total"], s["unpaid"], s["paid"], s["overdue"]) == (3, 2, 1, 0)
+    assert s["outstanding_amount"] == "24.00"
+    assert client.get("/api/v1/invoices?status=PAID", headers=auth["acme"]).json()["total"] == 1

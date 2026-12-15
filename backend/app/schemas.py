@@ -267,6 +267,15 @@ class InvoiceOut(ORMModel):
     is_overdue: bool
 
 
+class InvoiceSummary(BaseModel):
+    total: int
+    unpaid: int
+    paid: int
+    void: int
+    overdue: int
+    outstanding_amount: Decimal
+
+
 # ---------- Audit ----------
 class AuditLogOut(ORMModel):
     id: int
