@@ -1,12 +1,12 @@
 # Test and validation evidence
 
-## Summary (updated 2026-12-15)
+## Summary (updated 2026-12-18)
 
 | Check | Result | Raw output |
 |---|---|---|
 | Backend tests (pytest, PostgreSQL 16, clean virtualenv from `requirements-dev.txt`) | **64 passed** | `evidence/pytest-output.txt` |
 | Migrations 0001–0006: upgrade → `alembic check` → downgrade → upgrade | Clean, no model/schema drift. Backfills tested on legacy rows: 0002 (companies → approved), 0004 (order lines → list price + 20% VAT), 0006 (existing users → email verified). | `evidence/migration-check.txt` |
-| Frontend unit tests (Vitest + Testing Library) | **17 passed** | `evidence/vitest-output.txt` |
+| Frontend unit tests (Vitest + Testing Library) | **66 passed** | `evidence/vitest-output.txt` |
 | Frontend: `tsc --noEmit` (strict) + `vite build` | Passes | — |
 | Performance at 10,000 orders | Invoice list 325 ms → 7.5 ms | `performance.md`, `evidence/perf-results.json` |
 | Browser smoke test (Playwright, Chromium) | Full flow passes, no console errors | `screenshots/` |
@@ -59,6 +59,28 @@ Script: `scripts/smoke_test.py` (updated 2026-12-14 for signup and the enterpris
 | `test_pricing.py` | PATCH responses echoed `7.5` instead of the stored `7.50` | Response built from the request values before reload | `db.refresh()` after commit in product and company updates |
 | Benchmark | Invoice list took 325 ms and returned 1.9 MB at 10k orders | No pagination | Paginated + summary endpoint (D-17) |
 | Browser smoke test | Seeded demo users couldn't log in: "value is not a valid email address… special-use or reserved name" | `EmailStr` on the login request rejects reserved TLDs like `.test`. API tests used `.io` addresses so didn't catch it. | Login now accepts a plain, pattern-checked string (D-11). Regression test `test_login_accepts_reserved_tld_used_by_demo_seed`. |
+
+## Bugs found by frontend review
+
+Review of `frontend/src` on 2026-12-18. Numbers are the review's finding numbers. "Browser" means the fix was checked in Chrome against the real API.
+
+| # | Symptom | Fix | Checked by |
+|---|---|---|---|
+| 1 | Typing 25 over a cart quantity of 4 could save 45; the box couldn't be cleared | Local draft, saved on blur or Enter | `cart.test.tsx`, browser |
+| 2 | An order could be placed while a quantity change was still saving, with the old quantity | Checkout is blocked until the cart is saved; changes run one at a time | `cart.test.tsx`, browser |
+| 3 | Two tabs refreshing at once signed the user out (seen as refresh-token reuse) | Refreshes share a cross-tab lock (`navigator.locks`) | `api.test.ts`, browser |
+| 4 | A slow reply to an earlier search replaced newer results | `useLoad` ignores stale replies | `useLoad.test.tsx` |
+| 5 | A 429, 503 or network error during refresh signed the user out | Only a 401 signs out; other failures show a retryable error | `api.test.ts`, `guards.test.tsx` |
+| 6 | If sign-out failed, a reload signed the user back in | Session is kept, with an error and a Retry button | `layout.test.tsx`, browser |
+| 7 | The status filter stuck after clicking "Orders" or using global search; repeating a search did nothing | Filters live in the URL | `filters.test.tsx`, browser |
+| 8, 20, 21 | On phones: filters cut off, order totals out of line, squashed chart labels | Scrollable filters, corrected columns, chart drawn at its real width | Browser (390 px) |
+| 9 | Valid credit terms such as €2,750 or 7.25% were rejected by the form | Step of 0.01 | Browser |
+| 10, 11, 16, 17 | Some signup, resend, dashboard and download errors were hidden or misleading | Every error is shown, with a retry where it helps | `auth-pages.test.tsx`, `dashboard.test.tsx`, `api.test.ts` |
+| 12, 13 | Dialogs had no name, lost keyboard focus, and closed when a text selection was dragged outside | Named by title; focus managed; closes only if the press began on the backdrop | `modal.test.tsx`, browser |
+| 14, 22 | The hidden mobile menu took keyboard focus; Escape didn't close menus | Hidden when closed; Escape closes both menus | `layout.test.tsx`, browser |
+| 15 | "View invoice" didn't find invoices beyond the first page | The linked invoice is fetched and shown first | `invoices.test.tsx` |
+| 18 | Invoice dates were a day early west of UTC | Dates formatted in UTC | `api.test.ts`, browser |
+| 19 | The applications badge stayed after a review | Refreshed after each decision | `accounts.test.tsx`, browser |
 
 ## Known limitations
 

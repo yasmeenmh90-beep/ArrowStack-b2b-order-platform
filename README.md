@@ -36,7 +36,7 @@
 - **Secure sign-in.** A 15-minute access token held in memory only, plus a rotating refresh token in an httpOnly cookie with reuse detection. Rate limits on login and signup. Other companies' data returns 404. → [security notes](docs/security.md)
 - **Measured performance.** At 10,000 orders the invoice list took **325 ms and returned 1.9 MB**. After pagination and query-matching indexes: **7.5 ms and 6.5 KB**. → [before/after report](docs/performance.md)
 - **Full audit trail.** Every state change and failed sign-in is logged in the same database transaction as the change itself.
-- **Tested end to end.** 64 backend tests on real PostgreSQL, 17 frontend tests, and a Playwright browser test of the whole journey, all running in CI on every push.
+- **Tested end to end.** 64 backend tests on real PostgreSQL, 66 frontend tests, and a Playwright browser test of the whole journey, all running in CI on every push.
 
 ## Screenshots
 
@@ -147,7 +147,7 @@ In local mode, emails are printed in the backend terminal instead of being sent.
 
 ```bash
 cd backend && pytest        # 64 tests against PostgreSQL
-cd frontend && npm test     # 17 unit tests (Vitest + Testing Library)
+cd frontend && npm test     # 66 unit tests (Vitest + Testing Library)
 ```
 
 CI ([`ci.yml`](.github/workflows/ci.yml)) runs three jobs on every push:
@@ -186,7 +186,7 @@ backend/
 frontend/
   src/pages/     one file per screen
   src/components/ layout, UI primitives, icons
-  src/__tests__/ 17 unit tests
+  src/__tests__/ 66 unit tests
 scripts/         smoke_test.py (Playwright), perf_benchmark.py
 docs/            requirements, architecture, decisions, security,
                  performance, test evidence, work log, screenshots
