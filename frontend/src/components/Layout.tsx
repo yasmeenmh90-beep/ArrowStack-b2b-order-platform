@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { api } from "../api";
+import { api, plural } from "../api";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import type { Company, Role } from "../types";
@@ -30,6 +30,9 @@ function crumbsFor(path: string): { label: string; to?: string }[] {
   if (!item) return [];
   return item.group === "admin" ? [{ label: "Administration" }, { label: item.label }] : [{ label: item.label }];
 }
+
+/** What pages can reach through useOutletContext. */
+export type LayoutContext = { refreshPending: () => void };
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -69,10 +72,11 @@ export default function Layout() {
   }, [menuOpen]);
 
   // Admins see how many trade-account applications are waiting.
-  useEffect(() => {
+  const refreshPending = useCallback(() => {
     if (user?.role !== "ADMIN") return;
     api.get<Company[]>("/companies?approval_status=PENDING").then((c) => setPending(c.length)).catch(() => {});
-  }, [user?.role, location.pathname]);
+  }, [user?.role]);
+  useEffect(refreshPending, [refreshPending, location.pathname]);
 
   // "/" focuses the order search, like most SaaS tools.
   useEffect(() => {
@@ -109,7 +113,7 @@ export default function Layout() {
       {n.icon}
       <span>{n.label}</span>
       {n.to === "/cart" && count > 0 && <b className="nav-count">{count}</b>}
-      {n.to === "/admin/accounts" && pending > 0 && <b className="nav-count attn" title={`${pending} pending applications`}>{pending}</b>}
+      {n.to === "/admin/accounts" && pending > 0 && <b className="nav-count attn" title={plural(pending, "pending application")}>{pending}</b>}
     </NavLink>
   );
 
@@ -170,7 +174,7 @@ export default function Layout() {
           </div>
         </header>
         <main className="content" tabIndex={-1}>
-          <Outlet />
+          <Outlet context={{ refreshPending } satisfies LayoutContext} />
         </main>
       </div>
     </div>

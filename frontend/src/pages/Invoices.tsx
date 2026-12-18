@@ -1,13 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api, describeError, download, money } from "../api";
+import { api, describeError, download, fmtDay, money, plural } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
 import type { Invoice, InvoiceSummary, Page } from "../types";
 import { useFilters } from "../useFilters";
-
-const fmtDay = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export default function Invoices() {
   const { hasRole } = useAuth();
@@ -33,7 +31,7 @@ export default function Invoices() {
       <PageHeader title="Invoices" subtitle="Invoices are issued automatically when an order is approved. Payment terms: 30 days." />
       {sm && (
         <div className="stats" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-          <div className="stat"><div className="stat-label">Outstanding</div><div className="stat-value">{money(sm.outstanding_amount)}</div><div className="stat-foot">{sm.unpaid} unpaid invoices</div></div>
+          <div className="stat"><div className="stat-label">Outstanding</div><div className="stat-value">{money(sm.outstanding_amount)}</div><div className="stat-foot">{plural(sm.unpaid, "unpaid invoice")}</div></div>
           <div className={`stat ${sm.overdue ? "bad" : ""}`}><div className="stat-label">Overdue</div><div className="stat-value">{sm.overdue}</div><div className="stat-foot">Past the due date</div></div>
           <div className="stat"><div className="stat-label">Paid</div><div className="stat-value">{sm.paid}</div><div className="stat-foot">All time</div></div>
         </div>

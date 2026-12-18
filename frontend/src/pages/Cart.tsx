@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, money, pct } from "../api";
+import { api, money, pct, plural } from "../api";
 import { useCart } from "../cart";
 import { CategoryThumb, Icon } from "../components/icons";
 import QuantityInput from "../components/QuantityInput";
@@ -64,7 +64,7 @@ export default function Cart() {
     <>
       <PageHeader
         title="Cart"
-        subtitle={c && c.items.length > 0 ? `${c.items.length} line${c.items.length > 1 ? "s" : ""}, ${units} units` : undefined}
+        subtitle={c && c.items.length > 0 ? `${plural(c.items.length, "line")}, ${plural(units, "unit")}` : undefined}
         actions={<Link className="btn" to="/catalog"><Icon.plus size={16} /> Add more products</Link>}
       />
       <ErrorBox error={error ?? cart.error} onRetry={error ? undefined : cart.reload} />

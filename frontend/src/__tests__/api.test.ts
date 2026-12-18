@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError, describeError, download, money, pct, refreshSession, setUnauthorizedHandler, tokenStore } from "../api";
+import { api, ApiError, describeError, download, fmtDay, money, pct, plural, refreshSession, setUnauthorizedHandler, tokenStore } from "../api";
 import { mockFetch } from "./helpers";
 
 describe("formatting", () => {
@@ -7,6 +7,20 @@ describe("formatting", () => {
     expect(pct("0.2000")).toBe("20%");
     expect(pct("0.0550")).toBe("5.5%");
     expect(pct("7.50", false)).toBe("7.5%");
+    expect(pct("7.25", false)).toBe("7.25%");
+    expect(pct("0.0700")).toBe("7%");
+  });
+
+  it("pluralises counts", () => {
+    expect([0, 1, 2].map((n) => plural(n, "unit"))).toEqual(["0 units", "1 unit", "2 units"]);
+  });
+
+  it("shows a calendar date as the same day in every time zone", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/New_York";
+    expect(new Date("2027-01-17").getDate()).toBe(16); // the zone really is west of UTC
+    expect(fmtDay("2027-01-17")).toBe("17 Jan 2027");
+    if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
   });
 
   it("formats money in euros", () => {

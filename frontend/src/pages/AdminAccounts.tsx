@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import { api, fmtDate, money, pct } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
+import type { LayoutContext } from "../components/Layout";
 import { Badge, Empty, ErrorBox, Modal, PageHeader, Segmented, Skeleton, initials, avatarTone, useAction, useLoad, useToast } from "../components/ui";
 import type { Company, Role, User } from "../types";
 
@@ -12,6 +13,7 @@ type Tab = "applications" | "companies" | "users";
 export default function AdminAccounts() {
   const { user: me } = useAuth();
   const toast = useToast();
+  const { refreshPending } = useOutletContext<LayoutContext>();
   const [params] = useSearchParams();
   const users = useLoad(() => api.get<User[]>("/users"), []);
   const companies = useLoad(() => api.get<Company[]>("/companies"), []);
@@ -70,6 +72,7 @@ export default function AdminAccounts() {
       await api.post(`/companies/${company.id}/${decision}`, decision === "reject" ? { reason } : undefined);
       toast(decision === "approve" ? `${company.name} approved — they can now sign in` : `${company.name} application rejected`);
       companies.reload();
+      refreshPending(); // sidebar badge
     }, () => { setReviewing(null); setReason(""); });
   };
 

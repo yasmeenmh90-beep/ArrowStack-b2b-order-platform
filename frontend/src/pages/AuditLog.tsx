@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { api, fmtDate } from "../api";
+import { api, fmtDate, money } from "../api";
 import { Icon } from "../components/icons";
 import { Empty, ErrorBox, PageHeader, Pager, Segmented, Skeleton, useLoad } from "../components/ui";
 import type { AuditLog as Entry, Page } from "../types";
@@ -15,6 +15,7 @@ const ACTION_TEXT: Record<string, string> = {
   "product.created": "Added product",
   "product.updated": "Edited product",
   "product.stock_adjusted": "Adjusted stock",
+  "product.imported": "Imported products",
   "user.created": "Created user",
   "user.updated": "Edited user",
   "company.created": "Added company",
@@ -37,7 +38,7 @@ function summarize(e: Entry): [string, string][] {
   if (e.action === "order.status_changed") {
     add("order", d.order_number); add("status", `${d.from} → ${d.to}`); add("invoice", d.invoice_number); add("reason", d.reason);
   } else if (e.action === "order.placed") {
-    add("order", d.order_number); add("total", `€${d.total}`);
+    add("order", d.order_number); add("total", money(String(d.total ?? 0)));
     if (Array.isArray(d.lines)) add("lines", (d.lines as { sku: string; qty: number }[]).map((l) => `${l.qty}× ${l.sku}`).join(", "));
   } else if (e.action === "product.stock_adjusted") {
     add("sku", d.sku); add("stock", `${d.from} → ${d.to}`); add("reason", d.reason);

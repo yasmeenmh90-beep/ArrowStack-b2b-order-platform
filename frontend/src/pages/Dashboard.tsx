@@ -60,15 +60,15 @@ export default function Dashboard() {
               <div className="stat-value">{money(s.unpaid_invoice_total)}</div>
               <div className="stat-foot">{s.overdue_invoices ? `${s.overdue_invoices} overdue` : "None overdue"}</div>
             </Link>
-            <Link to="/admin/products" className={`stat ${s.low_stock_products ? "warn" : ""}`}>
+            <Link to="/admin/products?stock_status=LOW_STOCK" className={`stat ${s.low_stock_products ? "warn" : ""}`}>
               <div className="stat-label">Low stock <Icon.stock size={16} /></div>
               <div className="stat-value">{s.low_stock_products}</div>
               <div className="stat-foot">At or below reorder level</div>
             </Link>
-            <Link to="/admin/products" className={`stat ${s.out_of_stock_products ? "bad" : ""}`}>
+            <Link to="/admin/products?stock_status=OUT_OF_STOCK" className={`stat ${s.out_of_stock_products ? "bad" : ""}`}>
               <div className="stat-label">Out of stock <Icon.alert size={16} /></div>
               <div className="stat-value">{s.out_of_stock_products}</div>
-              <div className="stat-foot">Hidden from ordering</div>
+              <div className="stat-foot">Can't be ordered</div>
             </Link>
           </div>
 

@@ -158,8 +158,18 @@ export function money(v: string | number): string {
 
 /** "0.0550" -> "5.5%", "0.2000" -> "20%" */
 export function pct(rate: string | number, isFraction = true): string {
-  const n = Number(rate) * (isFraction ? 100 : 1);
-  return `${Number.isInteger(n) ? n : n.toFixed(1).replace(/\.0$/, "")}%`;
+  // Number() drops trailing zeros and floating-point noise.
+  return `${Number((Number(rate) * (isFraction ? 100 : 1)).toFixed(2))}%`;
+}
+
+/** plural(1, "unit") -> "1 unit", plural(3, "unit") -> "3 units" */
+export function plural(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+/** A date without a time ("2027-01-17"), shown as that day in every time zone. */
+export function fmtDay(v: string): string {
+  return new Date(v).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 export function fmtDate(v: string): string {

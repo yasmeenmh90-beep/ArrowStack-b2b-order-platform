@@ -46,7 +46,7 @@ export default function Catalog() {
     <>
       <PageHeader
         title="Catalog"
-        subtitle="Prices per unit excluding VAT, with your company's negotiated discount applied. Availability updates live."
+        subtitle="Prices per unit excluding VAT, with your company's negotiated discount applied. Stock is checked again when you order."
         actions={<Link className="btn" to="/cart"><Icon.cart size={16} /> View cart{count > 0 ? ` (${count})` : ""}</Link>}
       />
       <div className="toolbar">

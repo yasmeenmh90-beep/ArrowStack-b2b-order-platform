@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, fmtDate, money, pct } from "../api";
+import { api, fmtDate, money, pct, plural } from "../api";
 import { Icon } from "../components/icons";
 import OrderTimeline from "../components/OrderTimeline";
 import { Badge, ErrorBox, Modal, PageHeader, Skeleton, useAction, useLoad, useToast } from "../components/ui";
@@ -85,7 +85,7 @@ export default function OrderDetail() {
 
       <div className="order-layout">
         <div className="table-card" style={{ marginBottom: 0 }}>
-          <div className="section-head"><h2>Line items</h2><span className="muted small">{o.items.length} products</span></div>
+          <div className="section-head"><h2>Line items</h2><span className="muted small">{plural(o.items.length, "product")}</span></div>
           <div className="table-scroll">
             <table className="table">
               <thead>

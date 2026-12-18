@@ -170,7 +170,7 @@ input, select, textarea {
   font: inherit; color: var(--ink); background: #fff; border: 1px solid #d0d5dd; border-radius: var(--r-sm);
   padding: 8px 12px; box-shadow: var(--shadow-sm); min-height: 36px;
 }
-input::placeholder, textarea::placeholder { color: #98a2b3; }
+input::placeholder, textarea::placeholder { color: var(--ink-3); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-ring); }
 input[aria-invalid="true"] { border-color: #fda29b; }
 textarea { min-height: 80px; resize: vertical; width: 100%; }
@@ -314,7 +314,7 @@ label .hint { font-weight: 400; color: var(--ink-3); font-size: 12.5px; }
 .auth-side .feature-list { list-style: none; padding: 0; margin: 24px 0 0; display: flex; flex-direction: column; gap: 10px; }
 .auth-side .feature-list li { align-items: center; gap: 10px; color: #d5e3dc; font-size: 14px; }
 .auth-side .feature-list svg { color: #9fd1b8; flex: none; }
-.auth-side .auth-foot { color: #8fae9f; }
+.auth-side .auth-foot { color: #b5cbc1; }
 
 .auth-main { display: grid; place-items: center; padding: 40px 24px; }
 .auth-form { width: min(400px, 100%); display: flex; flex-direction: column; gap: 18px; }

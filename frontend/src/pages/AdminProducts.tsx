@@ -6,7 +6,21 @@ import type { Page, Product } from "../types";
 import { useFilters } from "../useFilters";
 import ImportProducts from "./ImportProducts";
 
-const EMPTY = { sku: "", name: "", category: "", unit_price: "", vat_rate: "0.20", stock_qty: "0", low_stock_threshold: "10" };
+const VAT_RATES: [string, string][] = [
+  ["0.2", "20% standard"], ["0.1", "10% intermediate"], ["0.055", "5.5% food & drink"], ["0.021", "2.1% special"], ["0", "0% exempt"],
+];
+
+/** VAT choices; a rate outside the list (possible via CSV import) is added so it shows correctly. */
+function VatOptions({ current }: { current: string }) {
+  return (
+    <>
+      {!VAT_RATES.some(([v]) => v === current) && <option value={current}>{pct(current)} current rate</option>}
+      {VAT_RATES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+    </>
+  );
+}
+
+const EMPTY = { sku: "", name: "", category: "", unit_price: "", vat_rate: "0.2", stock_qty: "0", low_stock_threshold: "10" };
 type Dialog = { kind: "stock" | "price" | "toggle"; product: Product } | null;
 
 export default function AdminProducts() {
@@ -29,7 +43,7 @@ export default function AdminProducts() {
   const [direction, setDirection] = useState("in");
   const [reason, setReason] = useState("");
   const [price, setPrice] = useState("");
-  const [vat, setVat] = useState("0.20");
+  const [vat, setVat] = useState("0.2");
   const act = useAction();
 
   const open = (kind: NonNullable<Dialog>["kind"], product: Product) => {
@@ -106,8 +120,7 @@ export default function AdminProducts() {
             <label>Unit price (EUR)<input required type="number" step="0.01" min="0" {...field("unit_price")} /></label>
             <label>VAT rate
               <select value={form.vat_rate} onChange={(e) => setForm({ ...form, vat_rate: e.target.value })}>
-                <option value="0.20">20% standard</option><option value="0.10">10% intermediate</option>
-                <option value="0.055">5.5% food & drink</option><option value="0.021">2.1% special</option><option value="0">0% exempt</option>
+                <VatOptions current={form.vat_rate} />
               </select>
             </label>
             <label>Opening stock<input type="number" min="0" {...field("stock_qty")} /></label>
@@ -197,8 +210,7 @@ export default function AdminProducts() {
             <label>List price (EUR)<input type="number" min="0" step="0.01" required data-autofocus value={price} onChange={(e) => setPrice(e.target.value)} /></label>
             <label>VAT rate
               <select value={vat} onChange={(e) => setVat(e.target.value)}>
-                <option value="0.2">20% standard</option><option value="0.1">10% intermediate</option>
-                <option value="0.055">5.5% food & drink</option><option value="0.021">2.1% special</option><option value="0">0% exempt</option>
+                <VatOptions current={String(Number(dialog.product.vat_rate))} />
               </select>
             </label>
           </div>
