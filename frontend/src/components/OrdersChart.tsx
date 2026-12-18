@@ -1,14 +1,23 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { money } from "../api";
 
 export type Day = { day: string; orders: number; revenue: string };
 
-const W = 640, H = 180, PAD_L = 28, PAD_B = 22, PAD_T = 10;
+const H = 180, PAD_L = 28, PAD_B = 22, PAD_T = 10;
 
 /** Orders per day as thin bars (one series, so no legend). Hover shows orders + revenue;
  *  a visually hidden table gives the same data to screen readers. */
 export default function OrdersChart({ data }: { data: Day[] }) {
   const [hover, setHover] = useState<number | null>(null);
+  // Draw at the real width so labels aren't stretched or squashed.
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(640);
+  useEffect(() => {
+    if (!box.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setW(Math.max(240, Math.round(entry.contentRect.width))));
+    observer.observe(box.current);
+    return () => observer.disconnect();
+  }, []);
   const max = Math.max(1, ...data.map((d) => d.orders));
   const step = max <= 4 ? 1 : Math.ceil(max / 4);
   const top = Math.ceil(max / step) * step;
@@ -21,8 +30,8 @@ export default function OrdersChart({ data }: { data: Day[] }) {
   const h = hover !== null ? data[hover] : null;
 
   return (
-    <div className="chart" onMouseLeave={() => setHover(null)}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Orders per day over the last 14 days" preserveAspectRatio="none">
+    <div className="chart" ref={box} onMouseLeave={() => setHover(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Orders per day over the last 14 days">
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD_L} x2={W} y1={y(t)} y2={y(t)} className="grid" />

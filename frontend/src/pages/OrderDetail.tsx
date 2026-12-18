@@ -106,9 +106,9 @@ export default function OrderDetail() {
                 ))}
               </tbody>
               <tfoot>
-                <tr><td colSpan={4} className="num muted">Subtotal</td><td className="num">{money(o.subtotal)}</td></tr>
-                <tr><td colSpan={4} className="num muted">VAT</td><td className="num">{money(o.tax_amount)}</td></tr>
-                <tr className="grand"><td colSpan={4} className="num">Total</td><td className="num">{money(o.total)}</td></tr>
+                <tr><td className="hide-sm" /><td colSpan={3} className="num muted">Subtotal</td><td className="num">{money(o.subtotal)}</td></tr>
+                <tr><td className="hide-sm" /><td colSpan={3} className="num muted">VAT</td><td className="num">{money(o.tax_amount)}</td></tr>
+                <tr className="grand"><td className="hide-sm" /><td colSpan={3} className="num">Total</td><td className="num">{money(o.total)}</td></tr>
               </tfoot>
             </table>
           </div>
