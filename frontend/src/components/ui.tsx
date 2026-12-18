@@ -217,13 +217,19 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(loader, deps);
 
+  // Only the newest request may update state: a slow reply to an earlier
+  // search or filter must not replace the current results.
+  const latest = useRef(0);
+
   const reload = useCallback(() => {
+    const request = ++latest.current;
+    const ifLatest = (fn: () => void) => { if (request === latest.current) fn(); };
     setLoading(true);
     setError(null);
     return run()
-      .then(setData)
-      .catch(setError)
-      .finally(() => setLoading(false));
+      .then((d) => ifLatest(() => setData(d)))
+      .catch((e) => ifLatest(() => setError(e)))
+      .finally(() => ifLatest(() => setLoading(false)));
   }, [run]);
 
   useEffect(() => {
