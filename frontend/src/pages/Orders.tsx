@@ -3,12 +3,11 @@ import { api, fmtDate, money } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import { Badge, Empty, ErrorBox, PageHeader, Pager, SearchInput, Segmented, Skeleton, useLoad } from "../components/ui";
+import { ORDER_STATUSES } from "../constants";
 import type { OrderSummary, Page } from "../types";
 import { useFilters } from "../useFilters";
 
-const STATUS_OPTIONS: [string, string][] = [
-  ["", "All"], ["PENDING", "Pending"], ["APPROVED", "Approved"], ["SHIPPED", "Shipped"], ["DELIVERED", "Delivered"], ["CANCELLED", "Cancelled"],
-];
+const STATUS_OPTIONS: [string, string][] = [["", "All"], ...ORDER_STATUSES.map((s): [string, string] => [s.status, s.label])];
 
 export default function Orders() {
   const { hasRole } = useAuth();

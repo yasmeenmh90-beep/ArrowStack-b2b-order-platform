@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import App from "../App";
 import { mockApi, renderAt, session } from "./helpers";
 
@@ -40,4 +40,19 @@ it("stays signed in and offers a retry when sign-out fails", async () => {
   up = true;
   await userEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+});
+
+it("sets the page title and offers a skip link to the content", async () => {
+  expect(document.title).toBe("Orders · ArrowDistrib");
+  await userEvent.click(screen.getByRole("link", { name: "Skip to content" }));
+  expect(screen.getByRole("main")).toHaveFocus();
+});
+
+it("keeps the menu usable when a page crashes", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mockApi({ "GET /invoices": () => [200, { items: [{}], total: 1, page: 1, page_size: 25 }] }); // rows without dates or status
+  await userEvent.click(screen.getByRole("link", { name: "Invoices" }));
+  expect(await screen.findByText("Something went wrong on this page.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("link", { name: "Orders" }));
+  expect(await screen.findByRole("heading", { name: "Orders" })).toBeInTheDocument();
 });

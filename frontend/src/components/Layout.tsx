@@ -4,6 +4,7 @@ import { api, plural } from "../api";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import type { Company, Role } from "../types";
+import ErrorBoundary from "./ErrorBoundary";
 import { Icon } from "./icons";
 import { initials, avatarTone, useToast } from "./ui";
 
@@ -48,6 +49,7 @@ export default function Layout() {
   const menuRef = useRef<HTMLDivElement>(null);
   const userBtnRef = useRef<HTMLButtonElement>(null);
   const navBtnRef = useRef<HTMLButtonElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => { setNavOpen(false); setMenuOpen(false); }, [location.pathname]);
@@ -125,6 +127,7 @@ export default function Layout() {
 
   return (
     <div className={`shell ${navOpen ? "nav-open" : ""}`}>
+      <a className="skip-link" href="#content" onClick={(e) => { e.preventDefault(); mainRef.current?.focus(); }}>Skip to content</a>
       <aside className="sidebar" id="sidebar" ref={navRef}>
         <Link to="/" onClick={() => setNavOpen(false)} className="brand" style={{ textDecoration: "none", color: "inherit" }}>
           <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -179,8 +182,9 @@ export default function Layout() {
             </div>
           </div>
         </header>
-        <main className="content" tabIndex={-1}>
-          <Outlet context={{ refreshPending } satisfies LayoutContext} />
+        <main className="content" id="content" ref={mainRef} tabIndex={-1}>
+          {/* keyed by path: navigating away from a broken page recovers */}
+          <ErrorBoundary key={location.pathname}><Outlet context={{ refreshPending } satisfies LayoutContext} /></ErrorBoundary>
         </main>
       </div>
     </div>

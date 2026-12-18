@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
-import { ErrorBox } from "../components/ui";
+import { ErrorBox, useTitle } from "../components/ui";
 import AuthSide from "./AuthSide";
 import { homeFor } from "./Login";
 
@@ -19,6 +19,7 @@ function strength(pw: string): 0 | 1 | 2 | 3 {
 }
 
 export default function Signup() {
+  useTitle("Apply for a trade account");
   const { user } = useAuth();
   const navigate = useNavigate();
   const [f, setF] = useState(EMPTY);
@@ -89,7 +90,7 @@ export default function Signup() {
             <button className="btn primary block" onClick={() => navigate("/login", { state: { applied: f.email } })}>Go to sign in</button>
           </div>
         ) : (
-          <form className="auth-form wide" onSubmit={submit} noValidate={false}>
+          <form className="auth-form wide" onSubmit={submit}>
             <div>
               <h2>Apply for a trade account</h2>
               <p className="sub">For businesses buying wholesale. Applications are reviewed before ordering is enabled.</p>

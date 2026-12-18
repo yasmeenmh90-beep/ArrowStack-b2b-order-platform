@@ -4,11 +4,13 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "./auth";
 import { CartProvider } from "./cart";
+import ErrorBoundary from "./components/ErrorBoundary";
 import { ToastProvider } from "./components/ui";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
+    <ErrorBoundary>
     <AuthProvider>
       <CartProvider>
         <ToastProvider>
@@ -18,5 +20,6 @@ createRoot(document.getElementById("root")!).render(
         </ToastProvider>
       </CartProvider>
     </AuthProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

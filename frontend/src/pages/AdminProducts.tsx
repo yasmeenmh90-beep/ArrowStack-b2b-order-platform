@@ -2,13 +2,10 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { api, money, pct } from "../api";
 import { CategoryThumb, Icon } from "../components/icons";
 import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, SearchInput, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
+import { VAT_RATES } from "../constants";
 import type { Page, Product } from "../types";
 import { useFilters } from "../useFilters";
 import ImportProducts from "./ImportProducts";
-
-const VAT_RATES: [string, string][] = [
-  ["0.2", "20% standard"], ["0.1", "10% intermediate"], ["0.055", "5.5% food & drink"], ["0.021", "2.1% special"], ["0", "0% exempt"],
-];
 
 /** VAT choices; a rate outside the list (possible via CSV import) is added so it shows correctly. */
 function VatOptions({ current }: { current: string }) {

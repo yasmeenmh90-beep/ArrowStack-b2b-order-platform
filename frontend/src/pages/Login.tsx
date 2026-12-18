@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
-import { ErrorBox, initials, avatarTone } from "../components/ui";
+import { ErrorBox, initials, avatarTone, useTitle } from "../components/ui";
 import AuthSide from "./AuthSide";
 
 // One-click demo sign-in. Build with VITE_SHOW_DEMO_ACCOUNTS=false to leave it out entirely.
@@ -21,6 +21,7 @@ export function homeFor(role: string) {
 }
 
 export default function Login() {
+  useTitle("Sign in");
   const { user, login } = useAuth();
   const location = useLocation();
   const { applied: justApplied, from } = (location.state ?? {}) as { applied?: string; from?: string };

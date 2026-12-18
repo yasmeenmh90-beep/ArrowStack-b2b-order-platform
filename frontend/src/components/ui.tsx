@@ -62,7 +62,13 @@ export function Skeleton({ rows = 5 }: { rows?: number }) {
   );
 }
 
+/** Browser-tab title for the current page. */
+export function useTitle(title: string) {
+  useEffect(() => { document.title = `${title} · ArrowDistrib`; }, [title]);
+}
+
 export function PageHeader({ title, subtitle, actions, badge }: { title: string; subtitle?: ReactNode; actions?: ReactNode; badge?: ReactNode }) {
+  useTitle(title);
   return (
     <header className="page-header">
       <div>

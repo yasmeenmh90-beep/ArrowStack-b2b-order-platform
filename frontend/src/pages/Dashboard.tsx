@@ -4,15 +4,8 @@ import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import OrdersChart from "../components/OrdersChart";
 import { Badge, Empty, ErrorBox, PageHeader, Skeleton, useLoad } from "../components/ui";
-import type { DashboardStats, OrderStatus, OrderSummary, Page, Product } from "../types";
-
-const STATUS: { status: OrderStatus; label: string; color: string }[] = [
-  { status: "PENDING", label: "Pending", color: "#f79009" },
-  { status: "APPROVED", label: "Approved", color: "#2e90fa" },
-  { status: "SHIPPED", label: "Shipped", color: "#7a5af8" },
-  { status: "DELIVERED", label: "Delivered", color: "#17b26a" },
-  { status: "CANCELLED", label: "Cancelled", color: "#98a2b3" },
-];
+import { ORDER_STATUSES } from "../constants";
+import type { DashboardStats, OrderSummary, Page, Product } from "../types";
 
 export default function Dashboard() {
   const { hasRole } = useAuth();
@@ -86,13 +79,13 @@ export default function Dashboard() {
             <div className="section-head"><h2>Order pipeline</h2><span className="muted small">{totalOrders} {totalOrders === 1 ? "order" : "orders"} in total</span></div>
             <div style={{ paddingTop: 14 }}>
               <div className="statusbar" role="img" aria-label="Orders by status">
-                {totalOrders > 0 && STATUS.map((st) => {
+                {totalOrders > 0 && ORDER_STATUSES.map((st) => {
                   const n = s.orders_by_status[st.status] ?? 0;
                   return n ? <i key={st.status} style={{ width: `${(n / totalOrders) * 100}%`, background: st.color }} /> : null;
                 })}
               </div>
               <div className="legend stacked">
-                {STATUS.map((st) => (
+                {ORDER_STATUSES.map((st) => (
                   <Link key={st.status} to={`/orders?status=${st.status}`}>
                     <div className="lg-label"><i style={{ background: st.color }} />{st.label}</div>
                     <div className="lg-value">{s.orders_by_status[st.status] ?? 0}</div>

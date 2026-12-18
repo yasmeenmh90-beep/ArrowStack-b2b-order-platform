@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, describeError } from "../api";
 import { Icon } from "../components/icons";
+import { useTitle } from "../components/ui";
 import AuthSide from "./AuthSide";
 
 export default function VerifyEmail() {
+  useTitle("Confirm your email");
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
   const [state, setState] = useState<"working" | "done" | "error">("working");
