@@ -68,7 +68,7 @@ export default function AuditLog() {
       <div className="toolbar">
         <Segmented label="Filter" value={entity} options={FILTERS} onChange={(v) => { setEntity(v); setPage(1); }} />
       </div>
-      <ErrorBox error={logs.error} />
+      <ErrorBox error={logs.error} onRetry={logs.reload} />
       {logs.loading && !data && <Skeleton rows={8} />}
       {data && (
         <div className="table-card">

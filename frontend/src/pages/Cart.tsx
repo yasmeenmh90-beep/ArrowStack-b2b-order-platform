@@ -67,7 +67,7 @@ export default function Cart() {
         subtitle={c && c.items.length > 0 ? `${c.items.length} line${c.items.length > 1 ? "s" : ""}, ${units} units` : undefined}
         actions={<Link className="btn" to="/catalog"><Icon.plus size={16} /> Add more products</Link>}
       />
-      <ErrorBox error={error ?? cart.error} />
+      <ErrorBox error={error ?? cart.error} onRetry={error ? undefined : cart.reload} />
       {c?.warnings.map((w) => (
         <div key={w} className="alert warn"><Icon.alert size={16} /><span className="grow">{w}. Lower the quantity or remove the line to check out.</span></div>
       ))}

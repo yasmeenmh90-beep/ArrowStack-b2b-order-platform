@@ -42,7 +42,7 @@ export default function Invoices() {
         <Segmented label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
           options={[["", "All", sm?.total], ["UNPAID", "Unpaid", sm?.unpaid], ["OVERDUE", "Overdue", sm?.overdue], ["PAID", "Paid", sm?.paid], ["VOID", "Void", sm?.void]]} />
       </div>
-      <ErrorBox error={invoices.error} />
+      <ErrorBox error={invoices.error} onRetry={invoices.reload} />
       {invoices.loading && !invoices.data && <Skeleton />}
       {invoices.data && (
         <div className="table-card">

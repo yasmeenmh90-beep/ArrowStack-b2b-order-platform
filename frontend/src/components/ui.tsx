@@ -31,12 +31,13 @@ export function Badge({ value, text, tone }: { value: string; text?: string; ton
 }
 
 // ---------- Feedback ----------
-export function ErrorBox({ error }: { error: unknown }) {
+export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (!error) return null;
   return (
     <div className="alert error" role="alert">
       <Icon.alert size={16} />
-      <span>{describeError(error)}</span>
+      <span className="grow">{describeError(error)}</span>
+      {onRetry && <button type="button" className="btn small" onClick={onRetry}>Try again</button>}
     </div>
   );
 }

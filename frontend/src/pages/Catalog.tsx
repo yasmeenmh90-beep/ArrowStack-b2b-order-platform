@@ -57,7 +57,7 @@ export default function Catalog() {
         </select>
       </div>
 
-      <ErrorBox error={products.error} />
+      <ErrorBox error={products.error} onRetry={products.reload} />
       {products.loading && !data && <Skeleton rows={8} />}
       {data && (
         <div className="table-card">

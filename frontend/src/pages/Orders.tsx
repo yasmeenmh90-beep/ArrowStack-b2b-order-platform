@@ -44,7 +44,7 @@ export default function Orders() {
         <span className="spacer" />
         <SearchInput value={q} placeholder="Order number" onChange={(v) => { setQ(v); setPage(1); }} />
       </div>
-      <ErrorBox error={orders.error} />
+      <ErrorBox error={orders.error} onRetry={orders.reload} />
       {orders.loading && !data && <Skeleton />}
       {data && (
         <div className="table-card">

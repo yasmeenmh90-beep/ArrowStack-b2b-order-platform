@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { api, ApiError, describeError, money, pct, tokenStore } from "../api";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api, ApiError, describeError, money, pct, refreshSession, setUnauthorizedHandler, tokenStore } from "../api";
 import { mockFetch } from "./helpers";
 
 describe("formatting", () => {
@@ -57,10 +57,44 @@ describe("request with expired access token", () => {
     expect(tokenStore.get()).toBe("fresh");
   });
 
-  it("gives up and surfaces the 401 if refresh fails", async () => {
+  it("signs out when the refresh itself is rejected with 401", async () => {
+    const signedOut = vi.fn();
+    setUnauthorizedHandler(signedOut);
     mockFetch([401, { error: { code: "unauthorized", message: "Token expired" } }], [401, { error: {} }]);
     await expect(api.get("/cart")).rejects.toMatchObject({ status: 401 });
+    expect(signedOut).toHaveBeenCalledOnce();
     expect(tokenStore.get()).toBeNull();
+  });
+
+  it.each([429, 503])("stays signed in when the refresh fails with %i, and can retry", async (status) => {
+    const signedOut = vi.fn();
+    setUnauthorizedHandler(signedOut);
+    mockFetch(
+      [401, { error: {} }], [status, { error: {} }], // first try: refresh unavailable
+      [401, { error: {} }], [200, { access_token: "fresh", user: { id: 1 } }], [200, { ok: true }],
+    );
+    await expect(api.get("/cart")).rejects.toMatchObject({ status, code: "session_refresh_failed" });
+    expect(signedOut).not.toHaveBeenCalled();
+    expect(tokenStore.get()).toBe("expired");
+    await expect(api.get("/cart")).resolves.toEqual({ ok: true });
+  });
+
+  it("stays signed in when the network drops during the refresh", async () => {
+    const signedOut = vi.fn();
+    setUnauthorizedHandler(signedOut);
+    mockFetch([401, { error: {} }]).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await expect(api.get("/cart")).rejects.toMatchObject({ status: 0, code: "session_refresh_failed" });
+    expect(signedOut).not.toHaveBeenCalled();
+  });
+
+  it("refreshes inside a cross-tab lock when the browser supports it", async () => {
+    const request = vi.fn((_name: string, fn: () => unknown) => Promise.resolve(fn()));
+    vi.stubGlobal("navigator", { locks: { request } });
+    mockFetch([200, { access_token: "fresh", user: { id: 1 } }]);
+    await refreshSession();
+    vi.unstubAllGlobals();
+    expect(request).toHaveBeenCalledWith("b2b-session", expect.any(Function));
+    expect(tokenStore.get()).toBe("fresh");
   });
 
   it("never stores the token in localStorage", () => {

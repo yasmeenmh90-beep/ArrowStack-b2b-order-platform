@@ -130,7 +130,7 @@ export default function AdminProducts() {
         <span className="spacer" />
         <SearchInput value={q} placeholder="Search by product or SKU" onChange={(v) => { setQ(v); setPage(1); }} />
       </div>
-      <ErrorBox error={products.error} />
+      <ErrorBox error={products.error} onRetry={products.reload} />
       {products.loading && !data && <Skeleton />}
       {data && (
         <div className="table-card">

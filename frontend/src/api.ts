@@ -28,17 +28,42 @@ try { localStorage.removeItem("b2b_token"); } catch { /* legacy key from v0.1 */
 type Session = { access_token: string; user: import("./types").User };
 let refreshing: Promise<Session | null> | null = null;
 
-/** Exchange the refresh cookie for a new access token. Concurrent callers share one request. */
+/**
+ * Run `fn` while no other tab is using the refresh cookie. Every refresh replaces
+ * the cookie, and the API treats a replayed old cookie as theft and ends the
+ * session, so two tabs must not refresh at once. Browsers without Web Locks
+ * (or plain-HTTP origins) only get the per-tab sharing in refreshSession.
+ */
+function withSessionLock<T>(fn: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request("b2b-session", fn) as Promise<T> : fn();
+}
+
+async function requestRefresh(): Promise<Session | null> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/auth/refresh`, { method: "POST", credentials: "same-origin" });
+  } catch {
+    throw new ApiError(0, "session_refresh_failed", "Cannot reach the server to renew your session. Please try again.", null);
+  }
+  if (res.status === 401) {
+    tokenStore.clear();
+    return null;
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, "session_refresh_failed", "Your session couldn't be renewed right now. Please try again in a moment.", null);
+  }
+  const session = (await res.json()) as Session;
+  tokenStore.set(session.access_token);
+  return session;
+}
+
+/**
+ * Exchange the refresh cookie for a new access token. Concurrent callers share one request.
+ * Resolves to null only when the API says the session is over (401). Anything else
+ * (rate limit, outage, offline) throws, because the user may still be signed in.
+ */
 export function refreshSession(): Promise<Session | null> {
-  refreshing ??= fetch(`${BASE}/auth/refresh`, { method: "POST", credentials: "same-origin" })
-    .then(async (r) => (r.ok ? ((await r.json()) as Session) : null))
-    .catch(() => null)
-    .then((s) => {
-      if (s) tokenStore.set(s.access_token);
-      else tokenStore.clear();
-      return s;
-    })
-    .finally(() => { refreshing = null; });
+  refreshing ??= withSessionLock(requestRefresh).finally(() => { refreshing = null; });
   return refreshing;
 }
 

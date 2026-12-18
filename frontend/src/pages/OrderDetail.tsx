@@ -47,7 +47,7 @@ export default function OrderDetail() {
   const action = useAction();
 
   const o = order.data;
-  if (order.error) return <ErrorBox error={order.error} />;
+  if (order.error) return <ErrorBox error={order.error} onRetry={order.reload} />;
   if (!o) return <Skeleton rows={6} />;
 
   const close = () => { setPending(null); setReason(""); action.reset(); };
