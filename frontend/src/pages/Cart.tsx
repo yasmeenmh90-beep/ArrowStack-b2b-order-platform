@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, money, pct } from "../api";
 import { useCart } from "../cart";
 import { CategoryThumb, Icon } from "../components/icons";
+import QuantityInput from "../components/QuantityInput";
 import { Empty, ErrorBox, PageHeader, Skeleton, useLoad, useToast } from "../components/ui";
 import type { Cart as CartT, Order } from "../types";
-import { Stepper } from "./Catalog";
 
 export default function Cart() {
   const navigate = useNavigate();
@@ -16,17 +16,30 @@ export default function Cart() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
-  const mutate = async (fn: () => Promise<CartT | void>) => {
-    setError(null);
-    try {
-      const next = await fn();
-      if (next) cart.setData(next);
-      else await cart.reload();
-      refresh();
-    } catch (e) {
-      setError(e);
-    }
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+
+  /** Cart changes run one at a time, so an older reply can't overwrite a newer one. */
+  const mutate = (fn: () => Promise<CartT | void>) => {
+    setSaving((n) => n + 1);
+    queue.current = queue.current.then(async () => {
+      setError(null);
+      try {
+        const next = await fn();
+        if (next) cart.setData(next);
+        else await cart.reload();
+        refresh();
+      } catch (e) {
+        setError(e);
+      } finally {
+        setSaving((n) => n - 1);
+      }
+    });
+    return queue.current;
   };
+  // Never check out while the cart on screen differs from the one on the server.
+  const unsaved = editing || saving > 0;
 
   const checkout = async () => {
     setBusy(true);
@@ -83,8 +96,9 @@ export default function Cart() {
                       </td>
                       <td className="num muted hide-sm">{pct(i.vat_rate)}</td>
                       <td className="num">
-                        <Stepper value={i.quantity} max={Math.max(i.product.stock_qty, i.quantity)}
-                          onChange={(v) => v !== i.quantity && mutate(() => api.patch<CartT>(`/cart/items/${i.id}`, { quantity: v }))} />
+                        <QuantityInput value={i.quantity} max={Math.max(i.product.stock_qty, i.quantity)}
+                          onEditing={setEditing}
+                          onCommit={(v) => mutate(() => api.patch<CartT>(`/cart/items/${i.id}`, { quantity: v }))} />
                       </td>
                       <td className="num cell-main">{money(i.line_total)}</td>
                       <td className="num">
@@ -109,8 +123,8 @@ export default function Cart() {
               Notes <span className="hint">PO number or delivery instructions (optional)</span>
               <textarea value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} />
             </label>
-            <button className="btn primary block" disabled={busy || c.warnings.length > 0} onClick={checkout}>
-              {busy ? "Placing order…" : "Place order"}
+            <button className="btn primary block" disabled={busy || unsaved || c.warnings.length > 0} onClick={checkout}>
+              {busy ? "Placing order…" : unsaved ? "Updating cart…" : "Place order"}
             </button>
             {c.credit?.limit && (
               <div className="credit-box">

@@ -3,16 +3,9 @@ import { Link } from "react-router-dom";
 import { api, describeError, money } from "../api";
 import { useCart } from "../cart";
 import { CategoryThumb, Icon } from "../components/icons";
+import QuantityInput from "../components/QuantityInput";
 import { Badge, Empty, ErrorBox, PageHeader, Pager, SearchInput, Skeleton, useLoad, useToast } from "../components/ui";
 import type { Page, Product } from "../types";
-
-export function Stepper({ value, max, onChange, disabled }: { value: number; max: number; onChange: (v: number) => void; disabled?: boolean }) {
-  const clamp = (v: number) => Math.max(1, Math.min(max || 1, Math.floor(v) || 1));
-  return (
-    <input className="qty" type="number" inputMode="numeric" min={1} max={max || 1} aria-label="Quantity"
-      value={value} disabled={disabled} onChange={(e) => onChange(clamp(Number(e.target.value)))} />
-  );
-}
 
 const PAGE_SIZE = 20;
 
@@ -37,7 +30,7 @@ export default function Catalog() {
     try {
       await api.post("/cart/items", { product_id: p.id, quantity });
       toast(`Added ${quantity} × ${p.name} to cart`);
-      setQty({ ...qty, [p.id]: 1 });
+      setQty((prev) => ({ ...prev, [p.id]: 1 }));
       refresh();
     } catch (e) {
       toast(describeError(e), "error");
@@ -95,8 +88,8 @@ export default function Catalog() {
                           <div className="cell-sub" style={{ marginTop: 2 }}>{out ? "Back soon" : `${p.stock_qty} available`}</div>
                         </td>
                         <td className="num">
-                          <Stepper value={qty[p.id] ?? 1} max={p.stock_qty} disabled={out}
-                            onChange={(v) => setQty({ ...qty, [p.id]: v })} />
+                          <QuantityInput value={qty[p.id] ?? 1} max={p.stock_qty} disabled={out}
+                            onCommit={(v) => setQty((prev) => ({ ...prev, [p.id]: v }))} />
                         </td>
                         <td className="num">
                           <button className="btn small primary" disabled={out || adding === p.id} onClick={() => add(p)}>
