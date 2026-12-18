@@ -284,7 +284,7 @@ export default function AdminAccounts() {
           ) : (
             <>
               <p>The applicant is emailed this reason and won't be able to sign in.</p>
-              <label>Reason<textarea required minLength={3} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Outside our delivery area" /></label>
+              <label>Reason<textarea required minLength={3} data-autofocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Outside our delivery area" /></label>
             </>
           )}
         </Modal>

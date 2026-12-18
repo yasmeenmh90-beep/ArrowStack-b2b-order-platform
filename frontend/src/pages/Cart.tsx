@@ -96,7 +96,7 @@ export default function Cart() {
                       </td>
                       <td className="num muted hide-sm">{pct(i.vat_rate)}</td>
                       <td className="num">
-                        <QuantityInput value={i.quantity} max={Math.max(i.product.stock_qty, i.quantity)}
+                        <QuantityInput label={i.product.name} value={i.quantity} max={Math.max(i.product.stock_qty, i.quantity)}
                           onEditing={setEditing}
                           onCommit={(v) => mutate(() => api.patch<CartT>(`/cart/items/${i.id}`, { quantity: v }))} />
                       </td>

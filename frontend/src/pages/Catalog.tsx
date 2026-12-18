@@ -88,7 +88,7 @@ export default function Catalog() {
                           <div className="cell-sub" style={{ marginTop: 2 }}>{out ? "Back soon" : `${p.stock_qty} available`}</div>
                         </td>
                         <td className="num">
-                          <QuantityInput value={qty[p.id] ?? 1} max={p.stock_qty} disabled={out}
+                          <QuantityInput label={p.name} value={qty[p.id] ?? 1} max={p.stock_qty} disabled={out}
                             onCommit={(v) => setQty((prev) => ({ ...prev, [p.id]: v }))} />
                         </td>
                         <td className="num">

@@ -181,7 +181,7 @@ export default function AdminProducts() {
           <p><b>{p.name}</b> <span className="sku">{p.sku}</span></p>
           <Segmented label="Direction" value={direction} onChange={setDirection} options={[["in", "Add stock"], ["out", "Remove stock"]]} />
           <div className="two">
-            <label>Quantity<input type="number" min="1" step="1" required autoFocus value={delta} onChange={(e) => setDelta(e.target.value)} /></label>
+            <label>Quantity<input type="number" min="1" step="1" required data-autofocus value={delta} onChange={(e) => setDelta(e.target.value)} /></label>
             <label>New on-hand<input readOnly value={preview} aria-invalid={preview < 0} tabIndex={-1} /></label>
           </div>
           <label>
@@ -195,7 +195,7 @@ export default function AdminProducts() {
         <Modal title="Edit price & VAT" submitLabel="Save" busy={act.busy} error={act.error} onClose={close} onSubmit={submitDialog}>
           <p><b>{p.name}</b> <span className="sku">{p.sku}</span>. Existing orders keep the price and VAT they were placed at.</p>
           <div className="two">
-            <label>List price (EUR)<input type="number" min="0" step="0.01" required autoFocus value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+            <label>List price (EUR)<input type="number" min="0" step="0.01" required data-autofocus value={price} onChange={(e) => setPrice(e.target.value)} /></label>
             <label>VAT rate
               <select value={vat} onChange={(e) => setVat(e.target.value)}>
                 <option value="0.2">20% standard</option><option value="0.1">10% intermediate</option>

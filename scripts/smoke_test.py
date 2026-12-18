@@ -34,7 +34,7 @@ def sign_in_as(page, demo_name):
 
 def sign_out(page):
     page.locator(".user-btn").click()
-    page.get_by_role("menuitem", name="Sign out").click()
+    page.locator(".user-menu").get_by_role("button", name="Sign out").click()
     page.wait_for_url("**/login")
 
 

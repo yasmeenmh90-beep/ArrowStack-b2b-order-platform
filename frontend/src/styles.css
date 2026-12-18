@@ -128,6 +128,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
   background: var(--brand-soft); color: var(--brand); font-weight: 600; font-size: 12.5px;
 }
 .content { padding: 24px 28px 48px; max-width: 1320px; width: 100%; }
+.content:focus { outline: none; }
 .mobile-only, .icon-btn.mobile-only { display: none; }
 .scrim { display: none; }
 .boot { padding: 48px; color: var(--ink-3); }
@@ -407,8 +408,8 @@ a.stat:hover { border-color: #d0d5dd; text-decoration: none; }
 }
 @media (max-width: 860px) {
   .shell { grid-template-columns: 1fr; }
-  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 264px; z-index: 40; transform: translateX(-100%); transition: transform 0.2s; }
-  .nav-open .sidebar { transform: none; box-shadow: var(--shadow-lg); }
+  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 264px; z-index: 40; transform: translateX(-100%); visibility: hidden; transition: transform 0.2s, visibility 0.2s; }
+  .nav-open .sidebar { transform: none; visibility: visible; transition: transform 0.2s; box-shadow: var(--shadow-lg); }
   .nav-open .scrim { display: block; position: fixed; inset: 0; background: rgb(16 24 40 / 40%); z-index: 30; }
   .mobile-only, .icon-btn.mobile-only { display: inline-grid; }
   .topbar { padding: 0 12px; gap: 8px; }

@@ -2,7 +2,9 @@ import { useState } from "react";
 
 /** Quantity box with a local draft, so half-typed numbers are never saved.
  *  The value is committed on blur or Enter; empty or invalid input reverts. */
-export default function QuantityInput({ value, max, onCommit, onEditing, disabled }: {
+export default function QuantityInput({ label, value, max, onCommit, onEditing, disabled }: {
+  /** What the quantity is for, e.g. the product name. */
+  label: string;
   value: number;
   max: number;
   onCommit: (v: number) => void | Promise<void>;
@@ -26,7 +28,7 @@ export default function QuantityInput({ value, max, onCommit, onEditing, disable
   };
 
   return (
-    <input className="qty" type="number" inputMode="numeric" min={1} max={max || 1} aria-label="Quantity"
+    <input className="qty" type="number" inputMode="numeric" min={1} max={max || 1} aria-label={`Quantity of ${label}`}
       value={draft ?? value} disabled={disabled}
       onChange={(e) => { setDraft(e.target.value); onEditing?.(true); }}
       onBlur={commit}

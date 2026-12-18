@@ -148,7 +148,7 @@ export default function OrderDetail() {
           {pending === "CANCELLED" && (
             <label>
               Reason <span className="hint">Visible to the customer and recorded in the audit log</span>
-              <textarea required autoFocus value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+              <textarea required data-autofocus value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
             </label>
           )}
         </Modal>

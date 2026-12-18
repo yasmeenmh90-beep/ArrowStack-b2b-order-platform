@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type FormEvent,
@@ -127,9 +128,23 @@ export function Modal({
   error?: unknown;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<Element | null>(null);
+  const pressedBackdrop = useRef(false);
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current;
-    if (d && !d.open) d.showModal();
+    opener.current ??= document.activeElement;
+    if (d && !d.open) {
+      d.showModal();
+      // React's autoFocus runs before the dialog is visible, so fields opt in with data-autofocus.
+      d.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    }
+    return () => {
+      // Back to the button that opened the dialog, or to the page if that button is gone.
+      const back = opener.current;
+      if (back instanceof HTMLElement && back.isConnected && back !== document.body) back.focus();
+      else document.querySelector("main")?.focus();
+    };
   }, []);
 
   const submit = (e: FormEvent) => {
@@ -138,11 +153,13 @@ export function Modal({
   };
 
   return (
-    <dialog ref={ref} className="modal" onCancel={(e) => { e.preventDefault(); onClose(); }}
-      onClick={(e) => { if (e.target === ref.current) onClose(); }}>
+    <dialog ref={ref} className="modal" aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose(); }}
+      // Close only if the press also began on the backdrop; dragging a text selection out must not.
+      onMouseDown={(e) => { pressedBackdrop.current = e.target === ref.current; }}
+      onClick={(e) => { if (e.target === ref.current && pressedBackdrop.current) onClose(); }}>
       <form onSubmit={submit}>
         <div className="modal-head">
-          <h2>{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon.x /></button>
         </div>
         <div className="modal-body">

@@ -42,8 +42,31 @@ export default function Layout() {
   const [pending, setPending] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const userBtnRef = useRef<HTMLButtonElement>(null);
+  const navBtnRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => { setNavOpen(false); setMenuOpen(false); }, [location.pathname]);
+
+  // Mobile menu: move focus in when it opens, close on Escape.
+  useEffect(() => {
+    if (!navOpen) return;
+    navRef.current?.querySelector("a")?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setNavOpen(false); navBtnRef.current?.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setMenuOpen(false); userBtnRef.current?.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   // Admins see how many trade-account applications are waiting.
   useEffect(() => {
@@ -82,7 +105,7 @@ export default function Layout() {
   };
 
   const link = (n: NavItem) => (
-    <NavLink key={n.to} to={n.to}>
+    <NavLink key={n.to} to={n.to} onClick={() => setNavOpen(false)}>
       {n.icon}
       <span>{n.label}</span>
       {n.to === "/cart" && count > 0 && <b className="nav-count">{count}</b>}
@@ -92,8 +115,8 @@ export default function Layout() {
 
   return (
     <div className={`shell ${navOpen ? "nav-open" : ""}`}>
-      <aside className="sidebar">
-        <Link to="/" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
+      <aside className="sidebar" id="sidebar" ref={navRef}>
+        <Link to="/" onClick={() => setNavOpen(false)} className="brand" style={{ textDecoration: "none", color: "inherit" }}>
           <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
             <rect width="32" height="32" rx="7" />
             <path d="M8 22l8-12 8 12M11.5 17h9" />
@@ -114,7 +137,7 @@ export default function Layout() {
 
       <div className="main">
         <header className="topbar">
-          <button className="icon-btn mobile-only" aria-label="Open menu" onClick={() => setNavOpen(true)}><Icon.menu /></button>
+          <button ref={navBtnRef} className="icon-btn mobile-only" aria-label="Open menu" aria-expanded={navOpen} aria-controls="sidebar" onClick={() => setNavOpen(true)}><Icon.menu /></button>
           <nav className="crumbs" aria-label="Breadcrumb">
             {crumbs.map((c, i) => (
               <span key={i} style={{ display: "contents" }}>
@@ -130,15 +153,15 @@ export default function Layout() {
               <kbd>/</kbd>
             </form>
             <div className="user-menu" ref={menuRef}>
-              <button className="user-btn" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+              <button ref={userBtnRef} className="user-btn" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
                 <span className={`avatar ${avatarTone(user.full_name)}`}>{initials(user.full_name)}</span>
                 <span className="who"><b>{user.full_name}</b><span>{ROLE_TEXT[user.role]}</span></span>
                 <Icon.chevronDown size={15} />
               </button>
               {menuOpen && (
-                <div className="menu" role="menu">
+                <div className="menu">
                   <div className="menu-head"><b>{user.full_name}</b><span>{user.email}</span></div>
-                  <button role="menuitem" onClick={() => { logout(); navigate("/login"); }}>
+                  <button onClick={() => { logout(); navigate("/login"); }}>
                     <Icon.logout size={16} /> Sign out
                   </button>
                 </div>
@@ -146,7 +169,7 @@ export default function Layout() {
             </div>
           </div>
         </header>
-        <main className="content">
+        <main className="content" tabIndex={-1}>
           <Outlet />
         </main>
       </div>
