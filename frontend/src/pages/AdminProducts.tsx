@@ -1,9 +1,9 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
 import { api, money, pct } from "../api";
 import { CategoryThumb, Icon } from "../components/icons";
 import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, SearchInput, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
 import type { Page, Product } from "../types";
+import { useFilters } from "../useFilters";
 import ImportProducts from "./ImportProducts";
 
 const EMPTY = { sku: "", name: "", category: "", unit_price: "", vat_rate: "0.20", stock_qty: "0", low_stock_threshold: "10" };
@@ -11,10 +11,9 @@ type Dialog = { kind: "stock" | "price" | "toggle"; product: Product } | null;
 
 export default function AdminProducts() {
   const toast = useToast();
-  const [search] = useSearchParams();
-  const [q, setQ] = useState("");
-  const [stock, setStock] = useState(search.get("stock_status") ?? "");
-  const [page, setPage] = useState(1);
+  const { get, set, page, setPage } = useFilters();
+  const q = get("q");
+  const stock = get("stock_status", ["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK"]);
   const params = new URLSearchParams({ page: String(page), page_size: "25", include_inactive: "true" });
   if (q) params.set("q", q);
   if (stock) params.set("stock_status", stock);
@@ -125,10 +124,10 @@ export default function AdminProducts() {
       )}
 
       <div className="toolbar">
-        <Segmented label="Stock level" value={stock} onChange={(v) => { setStock(v); setPage(1); }}
+        <Segmented label="Stock level" value={stock} onChange={(v) => set({ stock_status: v })}
           options={[["", "All"], ["IN_STOCK", "In stock"], ["LOW_STOCK", "Low stock"], ["OUT_OF_STOCK", "Out of stock"]]} />
         <span className="spacer" />
-        <SearchInput value={q} placeholder="Search by product or SKU" onChange={(v) => { setQ(v); setPage(1); }} />
+        <SearchInput value={q} placeholder="Search by product or SKU" onChange={(v) => set({ q: v }, { replace: true })} />
       </div>
       <ErrorBox error={products.error} onRetry={products.reload} />
       {products.loading && !data && <Skeleton />}

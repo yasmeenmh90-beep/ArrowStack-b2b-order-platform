@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, fmtDate, money } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import { Badge, Empty, ErrorBox, PageHeader, Pager, SearchInput, Segmented, Skeleton, useLoad } from "../components/ui";
 import type { OrderSummary, Page } from "../types";
+import { useFilters } from "../useFilters";
 
 const STATUS_OPTIONS: [string, string][] = [
   ["", "All"], ["PENDING", "Pending"], ["APPROVED", "Approved"], ["SHIPPED", "Shipped"], ["DELIVERED", "Delivered"], ["CANCELLED", "Cancelled"],
@@ -13,17 +13,9 @@ const STATUS_OPTIONS: [string, string][] = [
 export default function Orders() {
   const { hasRole } = useAuth();
   const navigate = useNavigate();
-  const [search] = useSearchParams();
-  const [status, setStatus] = useState(search.get("status") ?? "");
-  const [q, setQ] = useState(search.get("q") ?? "");
-  const [page, setPage] = useState(1);
-
-  // The global search in the top bar navigates here with ?q=…
-  useEffect(() => {
-    setQ(search.get("q") ?? "");
-    if (search.get("status") !== null) setStatus(search.get("status") ?? "");
-    setPage(1);
-  }, [search]);
+  const { get, set, page, setPage } = useFilters();
+  const status = get("status", STATUS_OPTIONS.map(([v]) => v));
+  const q = get("q"); // also set by the global search in the top bar
 
   const params = new URLSearchParams({ page: String(page), page_size: "20" });
   if (status) params.set("status", status);
@@ -40,9 +32,9 @@ export default function Orders() {
         actions={!internal && <Link className="btn primary" to="/catalog"><Icon.plus size={16} /> New order</Link>}
       />
       <div className="toolbar">
-        <Segmented label="Status" value={status} options={STATUS_OPTIONS} onChange={(v) => { setStatus(v); setPage(1); }} />
+        <Segmented label="Status" value={status} options={STATUS_OPTIONS} onChange={(v) => set({ status: v })} />
         <span className="spacer" />
-        <SearchInput value={q} placeholder="Order number" onChange={(v) => { setQ(v); setPage(1); }} />
+        <SearchInput value={q} placeholder="Order number" onChange={(v) => set({ q: v }, { replace: true })} />
       </div>
       <ErrorBox error={orders.error} onRetry={orders.reload} />
       {orders.loading && !data && <Skeleton />}

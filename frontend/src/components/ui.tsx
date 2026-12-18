@@ -9,6 +9,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { useLocation } from "react-router-dom";
 import { describeError } from "../api";
 import { Icon } from "./icons";
 
@@ -76,14 +77,15 @@ export function PageHeader({ title, subtitle, actions, badge }: { title: string;
 /** Footer row for a table card: "Showing 1–20 of 54" plus Previous/Next. */
 export function Pager({ page, total, pageSize, onPage, noun = "results" }: { page: number; total: number; pageSize: number; onPage: (p: number) => void; noun?: string }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const to = Math.min(total, page * pageSize);
+  const beyond = page > pages; // e.g. an old link, or the last row of the last page was just removed
+  const from = total === 0 || beyond ? 0 : (page - 1) * pageSize + 1;
+  const to = beyond ? 0 : Math.min(total, page * pageSize);
   return (
     <div className="table-foot">
       <span>Showing {from}–{to} of {total} {noun}</span>
-      {pages > 1 && (
+      {(pages > 1 || beyond) && (
         <nav className="pager" aria-label="Pagination">
-          <button className="btn small" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
+          <button className="btn small" disabled={page <= 1} onClick={() => onPage(Math.min(page - 1, pages))}>Previous</button>
           <button className="btn small" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
         </nav>
       )}
@@ -104,11 +106,34 @@ export function Segmented({ value, options, onChange, label }: { value: string; 
   );
 }
 
+const SEARCH_DELAY_MS = 250;
+
+/** Search box that reports its value once typing pauses (or on blur / Enter), not on every key. */
 export function SearchInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  const [draft, setDraft] = useState(value);
+  const sent = useRef(value);
+  const report = useRef(onChange);
+  useEffect(() => { report.current = onChange; });
+
+  // Follow changes made elsewhere: global search, Back, or a sidebar link clearing the filters.
+  const { key } = useLocation();
+  useEffect(() => {
+    if (value !== sent.current) { sent.current = value; setDraft(value); }
+  }, [value, key]);
+
+  const send = useCallback((v: string) => {
+    if (v !== sent.current) { sent.current = v; report.current(v); }
+  }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => send(draft), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [draft, send]);
+
   return (
     <div className="search">
       <Icon.search size={16} />
-      <input value={value} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onChange(e.target.value)} />
+      <input value={draft} placeholder={placeholder} aria-label={placeholder} onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => send(draft)} onKeyDown={(e) => { if (e.key === "Enter") send(draft); }} />
     </div>
   );
 }

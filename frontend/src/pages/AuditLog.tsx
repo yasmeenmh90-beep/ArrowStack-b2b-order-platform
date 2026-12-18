@@ -1,9 +1,9 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, fmtDate } from "../api";
 import { Icon } from "../components/icons";
 import { Empty, ErrorBox, PageHeader, Pager, Segmented, Skeleton, useLoad } from "../components/ui";
 import type { AuditLog as Entry, Page } from "../types";
+import { useFilters } from "../useFilters";
 
 const ACTION_TEXT: Record<string, string> = {
   "auth.login": "Signed in",
@@ -52,8 +52,8 @@ function summarize(e: Entry): [string, string][] {
 }
 
 export default function AuditLog() {
-  const [entity, setEntity] = useState("");
-  const [page, setPage] = useState(1);
+  const { get, set, page, setPage } = useFilters();
+  const entity = get("entity_type", FILTERS.map(([v]) => v));
   const params = new URLSearchParams({ page: String(page), page_size: "40" });
   if (entity) params.set("entity_type", entity);
   const logs = useLoad(() => api.get<Page<Entry>>(`/audit-logs?${params}`), [entity, page]);
@@ -66,7 +66,7 @@ export default function AuditLog() {
         subtitle="Who changed what, and when. Each entry is written in the same database transaction as the change it records."
       />
       <div className="toolbar">
-        <Segmented label="Filter" value={entity} options={FILTERS} onChange={(v) => { setEntity(v); setPage(1); }} />
+        <Segmented label="Filter" value={entity} options={FILTERS} onChange={(v) => set({ entity_type: v })} />
       </div>
       <ErrorBox error={logs.error} onRetry={logs.reload} />
       {logs.loading && !data && <Skeleton rows={8} />}

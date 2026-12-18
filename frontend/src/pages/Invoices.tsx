@@ -1,20 +1,20 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api, describeError, download, money } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
 import type { Invoice, InvoiceSummary, Page } from "../types";
+import { useFilters } from "../useFilters";
 
 const fmtDay = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export default function Invoices() {
   const { hasRole } = useAuth();
   const toast = useToast();
-  const [params] = useSearchParams();
-  const highlight = Number(params.get("highlight"));
-  const [status, setStatus] = useState(params.get("status") ?? "");
-  const [page, setPage] = useState(1);
+  const { get, set, page, setPage } = useFilters();
+  const highlight = Number(get("highlight"));
+  const status = get("status", ["UNPAID", "OVERDUE", "PAID", "VOID"]);
   const query = new URLSearchParams({ page: String(page), page_size: "25" });
   if (status === "OVERDUE") query.set("overdue", "true");
   else if (status) query.set("status", status);
@@ -39,7 +39,7 @@ export default function Invoices() {
         </div>
       )}
       <div className="toolbar">
-        <Segmented label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
+        <Segmented label="Status" value={status} onChange={(v) => set({ status: v, highlight: "" })}
           options={[["", "All", sm?.total], ["UNPAID", "Unpaid", sm?.unpaid], ["OVERDUE", "Overdue", sm?.overdue], ["PAID", "Paid", sm?.paid], ["VOID", "Void", sm?.void]]} />
       </div>
       <ErrorBox error={invoices.error} onRetry={invoices.reload} />
