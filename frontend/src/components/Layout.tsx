@@ -5,7 +5,7 @@ import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import type { Company, Role } from "../types";
 import { Icon } from "./icons";
-import { initials } from "./ui";
+import { initials, avatarTone } from "./ui";
 
 type NavItem = { to: string; label: string; roles: Role[]; icon: ReactNode; group: "main" | "admin" };
 
@@ -108,7 +108,7 @@ export default function Layout() {
           {items.some((n) => n.group === "admin") && <div className="nav-group">Administration</div>}
           {items.filter((n) => n.group === "admin").map(link)}
         </nav>
-        <div className="sidebar-foot">v0.2 · Simulated data</div>
+        <div className="sidebar-foot">v0.3 · Simulated data</div>
       </aside>
       <div className="scrim" onClick={() => setNavOpen(false)} />
 
@@ -131,7 +131,7 @@ export default function Layout() {
             </form>
             <div className="user-menu" ref={menuRef}>
               <button className="user-btn" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
-                <span className="avatar">{initials(user.full_name)}</span>
+                <span className={`avatar ${avatarTone(user.full_name)}`}>{initials(user.full_name)}</span>
                 <span className="who"><b>{user.full_name}</b><span>{ROLE_TEXT[user.role]}</span></span>
                 <Icon.chevronDown size={15} />
               </button>

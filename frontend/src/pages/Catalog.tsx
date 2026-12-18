@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, describeError, money } from "../api";
 import { useCart } from "../cart";
-import { Icon } from "../components/icons";
+import { CategoryThumb, Icon } from "../components/icons";
 import { Badge, Empty, ErrorBox, PageHeader, Pager, SearchInput, Skeleton, useLoad, useToast } from "../components/ui";
 import type { Page, Product } from "../types";
 
@@ -18,7 +18,7 @@ const PAGE_SIZE = 20;
 
 export default function Catalog() {
   const toast = useToast();
-  const { count, refresh } = useCart();
+  const { count, total, refresh } = useCart();
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(1);
@@ -84,7 +84,7 @@ export default function Catalog() {
                     const out = p.stock_qty === 0;
                     return (
                       <tr key={p.id}>
-                        <td><div className="cell-main">{p.name}</div><div className="sku">{p.sku}</div></td>
+                        <td><div className="product-cell"><CategoryThumb category={p.category} /><div><div className="cell-main">{p.name}</div><div className="sku">{p.sku}</div></div></div></td>
                         <td className="hide-sm muted">{p.category}</td>
                         <td className="num">
                           <div className="cell-main">{money(p.your_price ?? p.unit_price)}</div>
@@ -111,6 +111,13 @@ export default function Catalog() {
             </div>
           )}
           <Pager page={page} total={data.total} pageSize={data.page_size} onPage={setPage} noun="products" />
+        </div>
+      )}
+      {count > 0 && (
+        <div className="cart-bar" role="status">
+          <span><Icon.cart size={18} /> <b>{count}</b> item{count === 1 ? "" : "s"} in your cart</span>
+          <span className="cart-bar-total">{money(total)} <small>incl. VAT</small></span>
+          <Link className="btn primary" to="/cart">Review and place order</Link>
         </div>
       )}
     </>

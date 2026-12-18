@@ -330,6 +330,19 @@ class AuditLogOut(ORMModel):
     created_at: datetime
 
 
+class DailyOrders(BaseModel):
+    day: date
+    orders: int
+    revenue: Decimal  # order totals incl. VAT, excluding cancelled orders
+
+
+class OrderEvent(BaseModel):
+    at: datetime
+    action: str
+    actor: str
+    details: dict | None
+
+
 class DashboardStats(BaseModel):
     orders_by_status: dict[str, int]
     low_stock_products: int
@@ -337,6 +350,7 @@ class DashboardStats(BaseModel):
     unpaid_invoice_total: Decimal
     overdue_invoices: int
     pending_applications: int
+    daily: list[DailyOrders] = []
 
 
 TokenResponse.model_rebuild()

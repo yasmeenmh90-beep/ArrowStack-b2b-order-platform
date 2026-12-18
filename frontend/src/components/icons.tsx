@@ -41,4 +41,25 @@ export const Icon = {
   bolt: (p: P) => <Svg {...p}><path d="M13 3L5 14h6l-1 7 8-11h-6z" /></Svg>,
   mail: (p: P) => <Svg {...p}><path d="M3 6h18v12H3z" /><path d="M3 7l9 6 9-6" /></Svg>,
   user: (p: P) => <Svg {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0116 0" /></Svg>,
+  coffee: (p: P) => <Svg {...p}><path d="M4 9h12v5a5 5 0 01-5 5H9a5 5 0 01-5-5z" /><path d="M16 11h1.5a2.5 2.5 0 010 5H16M8 3v3M12 3v3" /></Svg>,
+  bottle: (p: P) => <Svg {...p}><path d="M10 3h4v3l2 3v12H8V9l2-3z" /><path d="M8 13h8" /></Svg>,
+  box: (p: P) => <Svg {...p}><path d="M3 7l9-4 9 4v10l-9 4-9-4z" /><path d="M3 7l9 4 9-4M12 11v10" /></Svg>,
+  jar: (p: P) => <Svg {...p}><path d="M7 7h10v13H7z" /><path d="M8 3h8v4H8zM10 12h4" /></Svg>,
+  spray: (p: P) => <Svg {...p}><path d="M8 9h7l1 3v9H7v-9z" /><path d="M10 9V5h4v4M14 5h4l1 2" /></Svg>,
+  clock: (p: P) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>,
 };
+
+/** Small category tile used beside product names. */
+const CATEGORY_ICON: Record<string, [keyof typeof Icon, string]> = {
+  Beverages: ["coffee", "cat-amber"],
+  "Dairy & Alternatives": ["bottle", "cat-blue"],
+  Packaging: ["box", "cat-stone"],
+  Pantry: ["jar", "cat-rose"],
+  Cleaning: ["spray", "cat-green"],
+};
+
+export function CategoryThumb({ category }: { category: string | null }) {
+  const [name, tone] = CATEGORY_ICON[category ?? ""] ?? ["box", "cat-stone"];
+  const Glyph = Icon[name];
+  return <span className={`thumb ${tone}`} aria-hidden="true"><Glyph size={18} /></span>;
+}

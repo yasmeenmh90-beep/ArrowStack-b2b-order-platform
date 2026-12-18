@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { api, fmtDate, money, pct } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
-import { Badge, Empty, ErrorBox, Modal, PageHeader, Segmented, Skeleton, initials, useAction, useLoad, useToast } from "../components/ui";
+import { Badge, Empty, ErrorBox, Modal, PageHeader, Segmented, Skeleton, initials, avatarTone, useAction, useLoad, useToast } from "../components/ui";
 import type { Company, Role, User } from "../types";
 
 const EMPTY_USER = { email: "", full_name: "", password: "", role: "CUSTOMER" as Role, company_id: "" };
@@ -243,7 +243,7 @@ export default function AdminAccounts() {
                     <tr key={u.id} className={u.is_active ? undefined : "inactive"}>
                       <td>
                         <div className="person">
-                          <span className="avatar">{initials(u.full_name)}</span>
+                          <span className={`avatar ${avatarTone(u.full_name)}`}>{initials(u.full_name)}</span>
                           <div><div className="cell-main">{u.full_name}{u.id === me?.id && <span className="muted"> (you)</span>}</div><div className="cell-sub">{u.email}</div></div>
                         </div>
                       </td>

@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, money, pct } from "../api";
-import { Icon } from "../components/icons";
+import { CategoryThumb, Icon } from "../components/icons";
 import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, SearchInput, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
 import type { Page, Product } from "../types";
 import ImportProducts from "./ImportProducts";
@@ -144,8 +144,10 @@ export default function AdminProducts() {
                   {data.items.map((p) => (
                     <tr key={p.id} className={p.is_active ? undefined : "inactive"}>
                       <td>
-                        <div className="cell-main">{p.name}</div>
-                        <div className="sku">{p.sku}</div>
+                        <div className="product-cell"><CategoryThumb category={p.category} /><div>
+                          <div className="cell-main">{p.name}</div>
+                          <div className="sku">{p.sku}</div>
+                        </div></div>
                       </td>
                       <td className="muted hide-sm">{p.category}</td>
                       <td className="num">{money(p.unit_price)}</td>

@@ -1,5 +1,5 @@
 import threading
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
@@ -189,3 +189,31 @@ def test_invoice_list_is_paginated_and_summary_matches(client, auth, seed):
     assert (s["total"], s["unpaid"], s["paid"], s["overdue"]) == (3, 2, 1, 0)
     assert s["outstanding_amount"] == "24.00"
     assert client.get("/api/v1/invoices?status=PAID", headers=auth["acme"]).json()["total"] == 1
+
+
+def test_dashboard_daily_series_is_zero_filled_and_excludes_cancelled_revenue(client, auth, seed):
+    beans = seed["products"]["beans"].id
+    for cancel in (False, True):
+        _fill_cart(client, auth["acme"], beans, 1)
+        oid = _place(client, auth["acme"]).json()["id"]
+        if cancel:
+            client.post(f"/api/v1/orders/{oid}/status", json={"status": "CANCELLED", "reason": "dup"}, headers=auth["acme"])
+    daily = client.get("/api/v1/dashboard", headers=auth["staff"]).json()["daily"]
+    assert len(daily) == 14
+    assert daily[-1]["day"] == str(datetime.now(timezone.utc).date())
+    assert daily[-1]["orders"] == 2 and daily[-1]["revenue"] == "12.00"
+    assert sum(d["orders"] for d in daily[:-1]) == 0
+
+
+def test_order_history_hides_staff_identity_from_customers(client, auth, seed):
+    _fill_cart(client, auth["acme"], seed["products"]["beans"].id, 1)
+    oid = _place(client, auth["acme"]).json()["id"]
+    client.post(f"/api/v1/orders/{oid}/status", json={"status": "APPROVED"}, headers=auth["staff"])
+
+    staff_view = client.get(f"/api/v1/orders/{oid}/history", headers=auth["admin"]).json()
+    assert [e["action"] for e in staff_view] == ["order.placed", "order.status_changed"]
+    assert [e["actor"] for e in staff_view] == ["Acme Buyer", "Staff"]
+
+    customer_view = client.get(f"/api/v1/orders/{oid}/history", headers=auth["acme"]).json()
+    assert [e["actor"] for e in customer_view] == ["Acme Buyer", "ArrowDistrib team"]
+    assert client.get(f"/api/v1/orders/{oid}/history", headers=auth["beta"]).status_code == 404

@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
-import { ErrorBox, initials } from "../components/ui";
+import { ErrorBox, initials, avatarTone } from "../components/ui";
 import AuthSide from "./AuthSide";
 
 const DEMO_PASSWORD = "Password123!";
@@ -91,7 +91,7 @@ export default function Login() {
                   setPassword(DEMO_PASSWORD);
                   signIn(undefined, { email: d.email, password: DEMO_PASSWORD });
                 }}>
-                <span className="avatar">{initials(d.name)}</span>
+                <span className={`avatar ${avatarTone(d.name)}`}>{initials(d.name)}</span>
                 <span><b>{d.name}</b><span>{d.role}</span></span>
               </button>
             ))}

@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, fmtDate, money } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
+import OrdersChart from "../components/OrdersChart";
 import { Badge, Empty, ErrorBox, PageHeader, Skeleton, useLoad } from "../components/ui";
 import type { DashboardStats, OrderStatus, OrderSummary, Page, Product } from "../types";
 
@@ -71,6 +72,16 @@ export default function Dashboard() {
             </Link>
           </div>
 
+          <div className="dash-cols" style={{ marginTop: 0, marginBottom: 16 }}>
+          <div className="card">
+            <div className="section-head">
+              <h2>Orders, last 14 days</h2>
+              <span className="muted small">
+                {(() => { const n = s.daily.reduce((a, d) => a + d.orders, 0); return `${n} ${n === 1 ? "order" : "orders"}`; })()} · {money(s.daily.reduce((n, d) => n + Number(d.revenue), 0))} revenue
+              </span>
+            </div>
+            <div style={{ padding: "12px 16px 8px" }}><OrdersChart data={s.daily} /></div>
+          </div>
           <div className="card">
             <div className="section-head"><h2>Order pipeline</h2><span className="muted small">{totalOrders} {totalOrders === 1 ? "order" : "orders"} in total</span></div>
             <div style={{ paddingTop: 14 }}>
@@ -80,7 +91,7 @@ export default function Dashboard() {
                   return n ? <i key={st.status} style={{ width: `${(n / totalOrders) * 100}%`, background: st.color }} /> : null;
                 })}
               </div>
-              <div className="legend">
+              <div className="legend stacked">
                 {STATUS.map((st) => (
                   <Link key={st.status} to={`/orders?status=${st.status}`}>
                     <div className="lg-label"><i style={{ background: st.color }} />{st.label}</div>
@@ -89,6 +100,7 @@ export default function Dashboard() {
                 ))}
               </div>
             </div>
+          </div>
           </div>
         </>
       )}

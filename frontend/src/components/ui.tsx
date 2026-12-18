@@ -233,6 +233,14 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
   return { data, error, loading, reload, setData };
 }
 
+const AVATAR_TONES = ["av-green", "av-blue", "av-amber", "av-rose", "av-violet", "av-teal"];
+/** Stable colour per person, so the same name always gets the same avatar. */
+export function avatarTone(name: string) {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return AVATAR_TONES[h % AVATAR_TONES.length];
+}
+
 export function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 }

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, money, pct } from "../api";
 import { useCart } from "../cart";
-import { Icon } from "../components/icons";
+import { CategoryThumb, Icon } from "../components/icons";
 import { Empty, ErrorBox, PageHeader, Skeleton, useLoad, useToast } from "../components/ui";
 import type { Cart as CartT, Order } from "../types";
 import { Stepper } from "./Catalog";
@@ -76,7 +76,7 @@ export default function Cart() {
                 <tbody>
                   {c.items.map((i) => (
                     <tr key={i.id}>
-                      <td><div className="cell-main">{i.product.name}</div><div className="sku">{i.product.sku}</div></td>
+                      <td><div className="product-cell"><CategoryThumb category={i.product.category} /><div><div className="cell-main">{i.product.name}</div><div className="sku">{i.product.sku}</div></div></div></td>
                       <td className="num">
                         {money(i.unit_price)}
                         {i.unit_price !== i.list_price && <div className="cell-sub"><s>{money(i.list_price)}</s></div>}

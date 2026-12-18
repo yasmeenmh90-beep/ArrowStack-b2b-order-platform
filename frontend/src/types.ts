@@ -149,6 +149,7 @@ export interface DashboardStats {
   unpaid_invoice_total: string;
   overdue_invoices: number;
   pending_applications: number;
+  daily: { day: string; orders: number; revenue: string }[];
 }
 
 export interface InvoiceSummary {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, fmtDate, money, pct } from "../api";
 import { Icon } from "../components/icons";
+import OrderTimeline from "../components/OrderTimeline";
 import { Badge, ErrorBox, Modal, PageHeader, Skeleton, useAction, useLoad, useToast } from "../components/ui";
 import type { Order, OrderStatus } from "../types";
 
@@ -113,7 +114,8 @@ export default function OrderDetail() {
           </div>
         </div>
 
-        <aside className="card card-pad">
+        <aside>
+          <div className="card card-pad">
           <h2 style={{ marginBottom: 6 }}>Order details</h2>
           <div className="facts">
             <div className="fact"><span>Customer</span><span>{o.company_name}</span></div>
@@ -126,6 +128,8 @@ export default function OrderDetail() {
             </div>
           </div>
           {o.notes && <div className="alert info" style={{ marginTop: 14, marginBottom: 0 }}><span className="grow"><b>Customer note:</b> {o.notes}</span></div>}
+          </div>
+          <OrderTimeline orderId={o.id} version={o.updated_at} />
         </aside>
       </div>
 

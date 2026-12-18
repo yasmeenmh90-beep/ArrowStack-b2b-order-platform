@@ -4,7 +4,7 @@
 
 | Check | Result | Raw output |
 |---|---|---|
-| Backend tests (pytest, PostgreSQL 16, clean virtualenv from `requirements-dev.txt`) | **62 passed** | `evidence/pytest-output.txt` |
+| Backend tests (pytest, PostgreSQL 16, clean virtualenv from `requirements-dev.txt`) | **64 passed** | `evidence/pytest-output.txt` |
 | Migrations 0001–0006: upgrade → `alembic check` → downgrade → upgrade | Clean, no model/schema drift. Backfills tested on legacy rows: 0002 (companies → approved), 0004 (order lines → list price + 20% VAT), 0006 (existing users → email verified). | `evidence/migration-check.txt` |
 | Frontend unit tests (Vitest + Testing Library) | **17 passed** | `evidence/vitest-output.txt` |
 | Frontend: `tsc --noEmit` (strict) + `vite build` | Passes | — |
@@ -54,6 +54,7 @@ Script: `scripts/smoke_test.py` (updated 2026-12-14 for signup and the enterpris
 
 | Found by | Symptom | Cause | Fix |
 |---|---|---|---|
+| `test_orders_and_invoices.py` | Today's orders missing from the 14-day chart in the evening (UTC+4) | Server's local date compared with UTC order dates | Both sides use the UTC date |
 | `test_pricing.py` | Credit-limit error returned 500 instead of 422 | Error details containing `Decimal` amounts weren't JSON-serialisable | Error handler encodes details with `jsonable_encoder` (Decimals as strings, matching the rest of the API) |
 | `test_pricing.py` | PATCH responses echoed `7.5` instead of the stored `7.50` | Response built from the request values before reload | `db.refresh()` after commit in product and company updates |
 | Benchmark | Invoice list took 325 ms and returned 1.9 MB at 10k orders | No pagination | Paginated + summary endpoint (D-17) |

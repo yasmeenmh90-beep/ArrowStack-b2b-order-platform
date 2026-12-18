@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
@@ -8,12 +8,25 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.errors import NotFoundError
 from app.db import get_db
 from app.deps import admin_only, customer_only, get_current_user, staff_or_admin
-from app.models import ApprovalStatus, Company, Invoice, InvoiceStatus, Order, OrderStatus, Product, Role, User
+from app.models import (
+    ApprovalStatus,
+    AuditLog,
+    Company,
+    Invoice,
+    InvoiceStatus,
+    Order,
+    OrderStatus,
+    Product,
+    Role,
+    User,
+)
 from app.schemas import (
     CheckoutRequest,
+    DailyOrders,
     DashboardStats,
     InvoiceOut,
     InvoiceSummary,
+    OrderEvent,
     OrderItemOut,
     OrderOut,
     OrderStatusChange,
@@ -119,6 +132,28 @@ def get_order(order_id: int, db: Session = Depends(get_db), user: User = Depends
     return to_order_out(_get_visible_order(db, order_id, user), user)
 
 
+@router.get("/orders/{order_id}/history", response_model=list[OrderEvent])
+def order_history(order_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The order's audit trail, oldest first. Customers see the distributor's
+    staff as "ArrowDistrib team" rather than individual staff emails."""
+    order = _get_visible_order(db, order_id, user)
+    rows = db.execute(
+        select(AuditLog, User).outerjoin(User, AuditLog.actor_id == User.id)
+        .where(AuditLog.entity_type == "order", AuditLog.entity_id == str(order.id))
+        .order_by(AuditLog.id)
+    ).all()
+    events = []
+    for log, actor in rows:
+        if actor is None:
+            name = "System"
+        elif user.role == Role.CUSTOMER and actor.company_id != user.company_id:
+            name = "ArrowDistrib team"
+        else:
+            name = actor.full_name
+        events.append(OrderEvent(at=log.created_at, action=log.action, actor=name, details=log.details))
+    return events
+
+
 @router.post("/orders/{order_id}/status", response_model=OrderOut)
 def change_order_status(
     order_id: int, body: OrderStatusChange, db: Session = Depends(get_db), user: User = Depends(get_current_user)
@@ -222,4 +257,23 @@ def dashboard(db: Session = Depends(get_db), _: User = Depends(staff_or_admin)):
         pending_applications=db.scalar(
             select(func.count()).where(Company.approval_status == ApprovalStatus.PENDING)
         ),
+        daily=_daily(db),
     )
+
+
+def _daily(db: Session, days: int = 14) -> list[DailyOrders]:
+    """Orders and revenue per day for the last `days` days (UTC), zero-filled."""
+    # Use the UTC date on both sides; mixing the server's local date with UTC
+    # timestamps dropped "today" from the chart for part of the day.
+    start = datetime.now(timezone.utc).date() - timedelta(days=days - 1)
+    day = func.date(func.timezone("UTC", Order.created_at))
+    rows = db.execute(
+        select(day, func.count(),
+               func.coalesce(func.sum(Order.total).filter(Order.status != OrderStatus.CANCELLED), 0))
+        .where(day >= start).group_by(day)
+    ).all()
+    by_day = {d: (n, rev) for d, n, rev in rows}
+    return [
+        DailyOrders(day=d, orders=by_day.get(d, (0, 0))[0], revenue=by_day.get(d, (0, 0))[1])
+        for d in (start + timedelta(days=i) for i in range(days))
+    ]

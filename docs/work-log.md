@@ -41,4 +41,8 @@ Dated record of progress, as required by the submission rules. Add an entry each
 - Tests caught three real bugs (Decimal in error details → 500, stale PATCH responses, the invoice-list bottleneck); all fixed. Backend 62 tests, frontend 17, browser flow extended to cover every new feature: all pass.
 
 ## Week 4 — Finalisation, documentation, presentation
-_To fill in._
+
+### 2026-12-17
+- UI enhancements from a stakeholder review: branded sign-in panel with a product preview; 14-day orders chart on the overview (hover tooltip, screen-reader table); order activity timeline built from the audit log (customers see "ArrowDistrib team" rather than staff names); category thumbnails; sticky cart bar with running total; colour-coded avatars.
+- New endpoints: `GET /orders/{id}/history` and a `daily` series on `/dashboard`, with 2 new tests (64 total).
+- Found and fixed a timezone bug: the chart compared the server's local date with UTC order dates, so today's orders disappeared for part of the day.
