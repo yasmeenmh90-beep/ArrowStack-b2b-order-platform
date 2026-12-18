@@ -62,10 +62,11 @@ export default function Catalog() {
       {data && (
         <div className="table-card">
           {rows.length === 0 ? (
-            <Empty standalone={false} icon={<Icon.search />} title="No products found">Try a different search term or category.</Empty>
+            <Empty standalone={false} icon={<Icon.search />} title="No products found"
+              action={(q || category) && <button type="button" className="btn" onClick={() => { setQ(""); setCategory(""); setPage(1); }}>Clear filters</button>}>Try a different search term or category.</Empty>
           ) : (
             <div className="table-scroll">
-              <table className="table">
+              <table className="table stack-sm stack-catalog">
                 <thead>
                   <tr>
                     <th>Product</th><th className="hide-sm">Category</th><th className="num">{rows.some((p) => p.your_price && p.your_price !== p.unit_price) ? "Your price" : "Unit price"}</th>
@@ -75,13 +76,14 @@ export default function Catalog() {
                 <tbody>
                   {rows.map((p) => {
                     const out = p.stock_qty === 0;
+                    const discounted = !!p.your_price && p.your_price !== p.unit_price;
                     return (
                       <tr key={p.id}>
                         <td><div className="product-cell"><CategoryThumb category={p.category} /><div><div className="cell-main">{p.name}</div><div className="sku">{p.sku}</div></div></div></td>
                         <td className="hide-sm muted">{p.category}</td>
                         <td className="num">
-                          <div className="cell-main">{money(p.your_price ?? p.unit_price)}</div>
-                          {p.your_price && p.your_price !== p.unit_price && <div className="cell-sub"><s>{money(p.unit_price)}</s></div>}
+                          <div className={`price-now ${discounted ? "discounted" : ""}`}>{money(p.your_price ?? p.unit_price)}</div>
+                          {discounted && <div className="price-was">List <s>{money(p.unit_price)}</s></div>}
                         </td>
                         <td>
                           <Badge value={p.stock_status} />
@@ -108,7 +110,7 @@ export default function Catalog() {
       )}
       {count > 0 && (
         <div className="cart-bar" role="status">
-          <span><Icon.cart size={18} /> <b>{count}</b> item{count === 1 ? "" : "s"} in your cart</span>
+          <span className="cart-bar-count"><Icon.cart size={18} /><span><b>{count}</b> item{count === 1 ? "" : "s"} in your cart</span></span>
           <span className="cart-bar-total">{money(total)} <small>incl. VAT</small></span>
           <Link className="btn primary" to="/cart">Review and place order</Link>
         </div>

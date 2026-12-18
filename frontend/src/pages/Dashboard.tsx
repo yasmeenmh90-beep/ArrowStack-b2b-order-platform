@@ -3,7 +3,7 @@ import { api, fmtDate, money } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import OrdersChart from "../components/OrdersChart";
-import { Badge, Empty, ErrorBox, PageHeader, Skeleton, useLoad } from "../components/ui";
+import { Badge, Empty, ErrorBox, PageHeader, Skeleton, Stat, useLoad } from "../components/ui";
 import { ORDER_STATUSES } from "../constants";
 import type { DashboardStats, OrderSummary, Page, Product } from "../types";
 
@@ -43,29 +43,17 @@ export default function Dashboard() {
       {!s ? (stats.loading && <Skeleton rows={3} />) : (
         <>
           <div className="stats">
-            <Link to="/orders?status=PENDING" className={`stat ${pending ? "warn" : ""}`}>
-              <div className="stat-label">Awaiting approval <Icon.orders size={16} /></div>
-              <div className="stat-value">{pending}</div>
-              <div className="stat-foot">{pending ? "Needs review" : "All caught up"}</div>
-            </Link>
-            <Link to="/invoices?status=UNPAID" className="stat">
-              <div className="stat-label">Receivables <Icon.invoice size={16} /></div>
-              <div className="stat-value">{money(s.unpaid_invoice_total)}</div>
-              <div className="stat-foot">{s.overdue_invoices ? `${s.overdue_invoices} overdue` : "None overdue"}</div>
-            </Link>
-            <Link to="/admin/products?stock_status=LOW_STOCK" className={`stat ${s.low_stock_products ? "warn" : ""}`}>
-              <div className="stat-label">Low stock <Icon.stock size={16} /></div>
-              <div className="stat-value">{s.low_stock_products}</div>
-              <div className="stat-foot">At or below reorder level</div>
-            </Link>
-            <Link to="/admin/products?stock_status=OUT_OF_STOCK" className={`stat ${s.out_of_stock_products ? "bad" : ""}`}>
-              <div className="stat-label">Out of stock <Icon.alert size={16} /></div>
-              <div className="stat-value">{s.out_of_stock_products}</div>
-              <div className="stat-foot">Can't be ordered</div>
-            </Link>
+            <Stat to="/orders?status=PENDING" tone="amber" icon={<Icon.orders size={20} />} label="Awaiting approval"
+              value={pending} note={pending ? "Needs review" : "All caught up"} attn={pending > 0} />
+            <Stat to="/invoices?status=UNPAID" tone="blue" icon={<Icon.invoice size={20} />} label="Receivables"
+              value={money(s.unpaid_invoice_total)} note={s.overdue_invoices ? `${s.overdue_invoices} overdue` : "None overdue"} attn={s.overdue_invoices > 0} />
+            <Stat to="/admin/products?stock_status=LOW_STOCK" tone="orange" icon={<Icon.stock size={20} />} label="Low stock"
+              value={s.low_stock_products} note="At or below reorder level" attn={s.low_stock_products > 0} />
+            <Stat to="/admin/products?stock_status=OUT_OF_STOCK" tone="red" icon={<Icon.alert size={20} />} label="Out of stock"
+              value={s.out_of_stock_products} note="Can't be ordered" attn={s.out_of_stock_products > 0} />
           </div>
 
-          <div className="dash-cols" style={{ marginTop: 0, marginBottom: 16 }}>
+          <div className="dash-cols">
           <div className="card">
             <div className="section-head">
               <h2>Orders, last 14 days</h2>
@@ -73,18 +61,18 @@ export default function Dashboard() {
                 {(() => { const n = s.daily.reduce((a, d) => a + d.orders, 0); return `${n} ${n === 1 ? "order" : "orders"}`; })()} · {money(s.daily.reduce((n, d) => n + Number(d.revenue), 0))} revenue
               </span>
             </div>
-            <div style={{ padding: "12px 16px 8px" }}><OrdersChart data={s.daily} /></div>
+            <div className="chart-wrap"><OrdersChart data={s.daily} /></div>
           </div>
           <div className="card">
             <div className="section-head"><h2>Order pipeline</h2><span className="muted small">{totalOrders} {totalOrders === 1 ? "order" : "orders"} in total</span></div>
-            <div style={{ paddingTop: 14 }}>
+            <div className="pipeline">
               <div className="statusbar" role="img" aria-label="Orders by status">
                 {totalOrders > 0 && ORDER_STATUSES.map((st) => {
                   const n = s.orders_by_status[st.status] ?? 0;
                   return n ? <i key={st.status} style={{ width: `${(n / totalOrders) * 100}%`, background: st.color }} /> : null;
                 })}
               </div>
-              <div className="legend stacked">
+              <div className="legend">
                 {ORDER_STATUSES.map((st) => (
                   <Link key={st.status} to={`/orders?status=${st.status}`}>
                     <div className="lg-label"><i style={{ background: st.color }} />{st.label}</div>
@@ -99,7 +87,7 @@ export default function Dashboard() {
       )}
 
       <div className="dash-cols">
-        <section className="table-card" style={{ marginBottom: 0 }}>
+        <section className="table-card">
           <div className="section-head"><h2>Recent orders</h2><Link to="/orders">View all</Link></div>
           {recent.error ? <div className="card-pad"><ErrorBox error={recent.error} onRetry={recent.reload} /></div> : null}
           {recent.data?.items.length === 0 && <Empty standalone={false} icon={<Icon.orders />} title="No orders yet">Customer orders will appear here.</Empty>}
@@ -110,7 +98,7 @@ export default function Dashboard() {
                 <tbody>
                   {recent.data.items.map((o) => (
                     <tr key={o.id} className="clickable" onClick={() => navigate(`/orders/${o.id}`)}>
-                      <td><Link to={`/orders/${o.id}`} onClick={(e) => e.stopPropagation()}>{o.order_number}</Link></td>
+                      <td className="nowrap"><Link to={`/orders/${o.id}`} onClick={(e) => e.stopPropagation()}>{o.order_number}</Link></td>
                       <td className="hide-sm">{o.company_name}</td>
                       <td><Badge value={o.status} /></td>
                       <td className="muted hide-sm nowrap">{fmtDate(o.created_at)}</td>
@@ -123,7 +111,7 @@ export default function Dashboard() {
           )}
         </section>
 
-        <section className="table-card" style={{ marginBottom: 0 }}>
+        <section className="table-card">
           <div className="section-head"><h2>Reorder list</h2><Link to="/admin/products">Inventory</Link></div>
           {reorder.error ? <div className="card-pad"><ErrorBox error={reorder.error} onRetry={reorder.reload} /></div> : null}
           {reorder.data?.length === 0 && <Empty standalone={false} icon={<Icon.check />} title="Stock levels are healthy" />}
@@ -137,7 +125,7 @@ export default function Dashboard() {
                     <tr key={p.id}>
                       <td><div className="cell-main">{p.name}</div><div className="sku">{p.sku}</div></td>
                       <td style={{ width: "34%" }}><div className={`meter ${p.stock_qty === 0 ? "out" : ""}`}><i style={{ width: `${Math.max(pct, 3)}%` }} /></div></td>
-                      <td className="num"><span className="cell-main">{p.stock_qty}</span><div className="cell-sub">min {p.low_stock_threshold}</div></td>
+                      <td className="num"><span className="cell-main">{p.stock_qty}</span><div className="cell-sub nowrap">min {p.low_stock_threshold}</div></td>
                     </tr>
                   );
                 })}

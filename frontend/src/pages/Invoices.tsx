@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api, describeError, download, fmtDay, money, plural } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
-import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, Segmented, Skeleton, useAction, useLoad, useToast } from "../components/ui";
+import { Badge, Empty, ErrorBox, Modal, PageHeader, Pager, Segmented, Skeleton, Stat, useAction, useLoad, useToast } from "../components/ui";
 import type { Invoice, InvoiceSummary, Page } from "../types";
 import { useFilters } from "../useFilters";
 
@@ -35,10 +35,10 @@ export default function Invoices() {
     <>
       <PageHeader title="Invoices" subtitle="Invoices are issued automatically when an order is approved. Payment terms: 30 days." />
       {sm && (
-        <div className="stats" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-          <div className="stat"><div className="stat-label">Outstanding</div><div className="stat-value">{money(sm.outstanding_amount)}</div><div className="stat-foot">{plural(sm.unpaid, "unpaid invoice")}</div></div>
-          <div className={`stat ${sm.overdue ? "bad" : ""}`}><div className="stat-label">Overdue</div><div className="stat-value">{sm.overdue}</div><div className="stat-foot">Past the due date</div></div>
-          <div className="stat"><div className="stat-label">Paid</div><div className="stat-value">{sm.paid}</div><div className="stat-foot">All time</div></div>
+        <div className="stats three">
+          <Stat tone="blue" icon={<Icon.invoice size={20} />} label="Outstanding" value={money(sm.outstanding_amount)} note={plural(sm.unpaid, "unpaid invoice")} />
+          <Stat tone="red" icon={<Icon.audit size={20} />} label="Overdue" value={sm.overdue} note="Past the due date" attn={sm.overdue > 0} />
+          <Stat tone="green" icon={<Icon.check size={20} />} label="Paid" value={sm.paid} note="All time" />
         </div>
       )}
       <div className="toolbar">
@@ -51,7 +51,8 @@ export default function Invoices() {
       {invoices.data && (
         <div className="table-card">
           {shown.length === 0 ? (
-            <Empty standalone={false} icon={<Icon.invoice />} title="No invoices">Invoices appear here once an order is approved.</Empty>
+            <Empty standalone={false} icon={<Icon.invoice />} title="No invoices"
+              action={status && <button type="button" className="btn" onClick={() => set({ status: "" })}>Show all invoices</button>}>Invoices appear here once an order is approved.</Empty>
           ) : (
             <div className="table-scroll">
               <table className="table">
@@ -64,18 +65,18 @@ export default function Invoices() {
                 <tbody>
                   {shown.map((inv) => (
                     <tr key={inv.id} className={inv.id === highlight ? "highlight" : undefined}>
-                      <td className="cell-main">{inv.invoice_number}</td>
-                      <td><Link to={`/orders/${inv.order_id}`}>{inv.order_number}</Link></td>
+                      <td className="cell-main nowrap">{inv.invoice_number}</td>
+                      <td className="nowrap"><Link to={`/orders/${inv.order_id}`}>{inv.order_number}</Link></td>
                       {internal && <td>{inv.company_name}</td>}
-                      <td className="muted hide-sm">{fmtDay(inv.issued_on)}</td>
-                      <td className={inv.is_overdue ? "" : "muted"}>{fmtDay(inv.due_on)}</td>
+                      <td className="muted hide-sm nowrap">{fmtDay(inv.issued_on)}</td>
+                      <td className={`nowrap ${inv.is_overdue ? "" : "muted"}`}>{fmtDay(inv.due_on)}</td>
                       <td><Badge value={inv.is_overdue ? "OVERDUE" : inv.status} /></td>
                       <td className="num cell-main">{money(inv.amount)}</td>
                       <td className="num">
                         <div className="row-actions">
                           <button className="icon-btn" title="Download PDF" aria-label={`Download ${inv.invoice_number} as PDF`}
                             onClick={() => download(`/invoices/${inv.id}/pdf`, `${inv.invoice_number}.pdf`).catch((e) => toast(describeError(e), "error"))}>
-                            <Icon.invoice size={16} />
+                            <Icon.download size={17} />
                           </button>
                           {isAdmin && inv.status === "UNPAID" && <button className="btn small" onClick={() => setPaying(inv)}>Record payment</button>}
                         </div>

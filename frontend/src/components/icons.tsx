@@ -37,6 +37,7 @@ export const Icon = {
   shield: (p: P) => <Svg {...p}><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" /><path d="M9 12l2 2 4-4" /></Svg>,
   mail: (p: P) => <Svg {...p}><path d="M3 6h18v12H3z" /><path d="M3 7l9 6 9-6" /></Svg>,
   user: (p: P) => <Svg {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0116 0" /></Svg>,
+  download: (p: P) => <Svg {...p}><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14" /></Svg>,
   coffee: (p: P) => <Svg {...p}><path d="M4 9h12v5a5 5 0 01-5 5H9a5 5 0 01-5-5z" /><path d="M16 11h1.5a2.5 2.5 0 010 5H16M8 3v3M12 3v3" /></Svg>,
   bottle: (p: P) => <Svg {...p}><path d="M10 3h4v3l2 3v12H8V9l2-3z" /><path d="M8 13h8" /></Svg>,
   box: (p: P) => <Svg {...p}><path d="M3 7l9-4 9 4v10l-9 4-9-4z" /><path d="M3 7l9 4 9-4M12 11v10" /></Svg>,
@@ -56,5 +57,5 @@ const CATEGORY_ICON: Record<string, [keyof typeof Icon, string]> = {
 export function CategoryThumb({ category }: { category: string | null }) {
   const [name, tone] = CATEGORY_ICON[category ?? ""] ?? ["box", "cat-stone"];
   const Glyph = Icon[name];
-  return <span className={`thumb ${tone}`} aria-hidden="true"><Glyph size={18} /></span>;
+  return <span className={`thumb ${tone}`} aria-hidden="true"><Glyph size={22} /></span>;
 }

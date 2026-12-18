@@ -4,7 +4,7 @@ import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import { ErrorBox, useTitle } from "../components/ui";
-import AuthSide from "./AuthSide";
+import AuthSide, { AuthBrand } from "./AuthSide";
 import { homeFor } from "./Login";
 
 const EMPTY = { company_name: "", tax_id: "", billing_address: "", full_name: "", email: "", password: "", confirm: "" };
@@ -74,6 +74,7 @@ export default function Signup() {
       <main className="auth-main">
         {done ? (
           <div className="auth-form">
+            <AuthBrand />
             <div className="done-icon"><Icon.check size={22} strokeWidth={2.4} /></div>
             <div>
               <h2>Check your inbox</h2>
@@ -91,6 +92,7 @@ export default function Signup() {
           </div>
         ) : (
           <form className="auth-form wide" onSubmit={submit}>
+            <AuthBrand />
             <div>
               <h2>Apply for a trade account</h2>
               <p className="sub">For businesses buying wholesale. Applications are reviewed before ordering is enabled.</p>

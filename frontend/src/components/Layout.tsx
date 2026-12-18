@@ -130,7 +130,7 @@ export default function Layout() {
       <a className="skip-link" href="#content" onClick={(e) => { e.preventDefault(); mainRef.current?.focus(); }}>Skip to content</a>
       <aside className="sidebar" id="sidebar" ref={navRef}>
         <Link to="/" onClick={() => setNavOpen(false)} className="brand" style={{ textDecoration: "none", color: "inherit" }}>
-          <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <svg className="brand-mark light" viewBox="0 0 32 32" aria-hidden="true">
             <rect width="32" height="32" rx="7" />
             <path d="M8 22l8-12 8 12M11.5 17h9" />
           </svg>
@@ -140,6 +140,7 @@ export default function Layout() {
           </div>
         </Link>
         <nav aria-label="Main">
+          <div className="nav-group">Workspace</div>
           {items.filter((n) => n.group === "main").map(link)}
           {items.some((n) => n.group === "admin") && <div className="nav-group">Administration</div>}
           {items.filter((n) => n.group === "admin").map(link)}

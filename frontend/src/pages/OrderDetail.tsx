@@ -24,12 +24,12 @@ const STEPS: { status: OrderStatus; label: string; hint: string }[] = [
 function Progress({ status }: { status: OrderStatus }) {
   const reached = STEPS.findIndex((s) => s.status === status);
   return (
-    <ol className="stepper-bar" aria-label="Order progress" style={{ listStyle: "none", margin: 0 }}>
+    <ol className="stepper-bar" aria-label="Order progress">
       {STEPS.map((s, i) => {
         const state = i < reached || (i === reached && i === STEPS.length - 1) ? "done" : i === reached ? "current" : "";
         return (
           <li key={s.status} className={`step ${state}`} aria-current={state === "current" ? "step" : undefined}>
-            <span className="step-dot">{state === "done" && <Icon.check size={12} strokeWidth={3} />}</span>
+            <span className="step-dot">{state === "done" && <Icon.check size={17} strokeWidth={2.6} />}</span>
             <div><div className="step-label">{s.label}</div><div className="step-hint">{s.hint}</div></div>
           </li>
         );
@@ -84,7 +84,7 @@ export default function OrderDetail() {
       )}
 
       <div className="order-layout">
-        <div className="table-card" style={{ marginBottom: 0 }}>
+        <div className="table-card">
           <div className="section-head"><h2>Line items</h2><span className="muted small">{plural(o.items.length, "product")}</span></div>
           <div className="table-scroll">
             <table className="table">

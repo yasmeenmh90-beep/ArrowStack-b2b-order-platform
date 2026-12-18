@@ -143,7 +143,10 @@ export default function AdminProducts() {
       {products.loading && !data && <Skeleton />}
       {data && (
         <div className="table-card">
-          {data.items.length === 0 ? <Empty standalone={false} icon={<Icon.stock />} title="No products match" /> : (
+          {data.items.length === 0 ? <Empty standalone={false} icon={<Icon.stock />} title="No products match"
+            action={(stock || q) && <button type="button" className="btn" onClick={() => set({ stock_status: "", q: "" })}>Clear filters</button>}>
+            {stock || q ? "Try a different search or stock level." : null}
+          </Empty> : (
             <div className="table-scroll">
               <table className="table">
                 <thead>

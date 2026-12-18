@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, describeError } from "../api";
 import { Icon } from "../components/icons";
 import { useTitle } from "../components/ui";
-import AuthSide from "./AuthSide";
+import AuthSide, { AuthBrand } from "./AuthSide";
 
 export default function VerifyEmail() {
   useTitle("Confirm your email");
@@ -31,6 +31,7 @@ export default function VerifyEmail() {
       <AuthSide />
       <main className="auth-main">
         <div className="auth-form">
+          <AuthBrand />
           {state === "working" && <p className="sub">Confirming your email…</p>}
           {state === "done" && (
             <>

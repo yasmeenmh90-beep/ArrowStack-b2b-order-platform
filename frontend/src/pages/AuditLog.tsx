@@ -73,8 +73,9 @@ export default function AuditLog() {
       {logs.loading && !data && <Skeleton rows={8} />}
       {data && (
         <div className="table-card">
-          {data.items.length === 0 ? <Empty standalone={false} icon={<Icon.audit />} title="No activity recorded" /> : (
-          <div className="table-scroll">
+          {data.items.length === 0 ? <Empty standalone={false} icon={<Icon.audit />} title="No activity recorded"
+            action={entity && <button type="button" className="btn" onClick={() => set({ entity_type: "" })}>Show all activity</button>} /> : (
+          <div className="table-scroll" role="region" aria-label="Audit log entries" tabIndex={0}>
           <table className="table">
             <thead><tr><th>When</th><th>Who</th><th>What happened</th><th>Details</th></tr></thead>
             <tbody>

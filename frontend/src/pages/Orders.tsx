@@ -40,7 +40,9 @@ export default function Orders() {
       {data && (
         <div className="table-card">
           {data.items.length === 0 ? (
-            <Empty standalone={false} icon={<Icon.orders />} title={status || q ? "No matching orders" : "No orders yet"}>
+            <Empty standalone={false} icon={<Icon.orders />} title={status || q ? "No matching orders" : "No orders yet"}
+              action={status || q ? <button type="button" className="btn" onClick={() => set({ status: "", q: "" })}>Clear filters</button>
+                : !internal && <Link className="btn primary" to="/catalog">Browse catalog</Link>}>
               {status || q ? "Try clearing the filters." : internal ? "New customer orders will appear here." : "Place your first order from the catalog."}
             </Empty>
           ) : (
@@ -52,7 +54,7 @@ export default function Orders() {
                 <tbody>
                   {data.items.map((o) => (
                     <tr key={o.id} className="clickable" onClick={() => navigate(`/orders/${o.id}`)}>
-                      <td><Link to={`/orders/${o.id}`} onClick={(e) => e.stopPropagation()}>{o.order_number}</Link></td>
+                      <td className="nowrap"><Link to={`/orders/${o.id}`} onClick={(e) => e.stopPropagation()}>{o.order_number}</Link></td>
                       {internal && <td>{o.company_name}</td>}
                       <td><Badge value={o.status} /></td>
                       <td className="muted hide-sm">{fmtDate(o.created_at)}</td>

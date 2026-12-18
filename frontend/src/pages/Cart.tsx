@@ -73,16 +73,15 @@ export default function Cart() {
       ))}
       {cart.loading && !c && <Skeleton rows={3} />}
       {c && c.items.length === 0 && (
-        <Empty icon={<Icon.cart />} title="Your cart is empty">
+        <Empty icon={<Icon.cart />} title="Your cart is empty" action={<Link className="btn primary" to="/catalog">Browse catalog</Link>}>
           Add products from the catalog to start an order.
-          <div><Link className="btn primary" to="/catalog">Browse catalog</Link></div>
         </Empty>
       )}
       {c && c.items.length > 0 && (
         <div className="cart-layout">
-          <div className="table-card" style={{ marginBottom: 0 }}>
+          <div className="table-card">
             <div className="table-scroll">
-              <table className="table">
+              <table className="table stack-sm stack-cart">
                 <thead>
                   <tr><th>Product</th><th className="num">Unit price</th><th className="num hide-sm">VAT</th><th className="num">Quantity</th><th className="num">Line total</th><th /></tr>
                 </thead>
@@ -91,8 +90,8 @@ export default function Cart() {
                     <tr key={i.id}>
                       <td><div className="product-cell"><CategoryThumb category={i.product.category} /><div><div className="cell-main">{i.product.name}</div><div className="sku">{i.product.sku}</div></div></div></td>
                       <td className="num">
-                        {money(i.unit_price)}
-                        {i.unit_price !== i.list_price && <div className="cell-sub"><s>{money(i.list_price)}</s></div>}
+                        <div className="cell-main">{money(i.unit_price)}</div>
+                        {i.unit_price !== i.list_price && <div className="price-was">List <s>{money(i.list_price)}</s></div>}
                       </td>
                       <td className="num muted hide-sm">{pct(i.vat_rate)}</td>
                       <td className="num">
@@ -116,7 +115,7 @@ export default function Cart() {
           <aside className="card card-pad summary">
             <h2>Order summary</h2>
             <div className="sum-row"><span>Subtotal</span><span>{money(c.subtotal)}</span></div>
-            {Number(c.discount_percent) > 0 && <div className="sum-row small"><span>Includes your {pct(c.discount_percent, false)} trade discount</span><span /></div>}
+            {Number(c.discount_percent) > 0 && <div className="sum-row small save"><span>Includes your {pct(c.discount_percent, false)} trade discount</span><span /></div>}
             <div className="sum-row"><span>VAT</span><span>{money(c.tax_amount)}</span></div>
             <div className="sum-row grand"><span>Total</span><span>{money(c.total)}</span></div>
             <label>

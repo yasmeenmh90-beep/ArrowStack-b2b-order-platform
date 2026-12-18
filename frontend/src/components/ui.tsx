@@ -9,7 +9,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { describeError } from "../api";
 import { Icon } from "./icons";
 
@@ -44,14 +44,29 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
   );
 }
 
-export function Empty({ icon, title, children, standalone = true }: { icon?: ReactNode; title: string; children?: ReactNode; standalone?: boolean }) {
+export function Empty({ icon, title, children, action, standalone = true }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode; standalone?: boolean }) {
   return (
     <div className={`empty ${standalone ? "empty-standalone" : ""}`}>
       {icon && <div className="empty-icon">{icon}</div>}
       <div className="empty-title">{title}</div>
       {children && <div className="empty-body">{children}</div>}
+      {action && <div className="empty-action">{action}</div>}
     </div>
   );
+}
+
+/** Summary card with a tinted icon; a link when `to` is given. `attn` colours the note when it needs action. */
+export function Stat({ label, value, note, icon, tone, attn, to }: {
+  label: string; value: ReactNode; note: string; icon: ReactNode; tone: "amber" | "blue" | "orange" | "red" | "green"; attn?: boolean; to?: string;
+}) {
+  const body = (
+    <>
+      <div className="stat-top"><span className="stat-label">{label}</span><span className="stat-icon">{icon}</span></div>
+      <div className="stat-value">{value}</div>
+      <div className={`stat-foot ${attn ? "attn" : ""}`}>{note}</div>
+    </>
+  );
+  return to ? <Link to={to} className={`stat ${tone}`}>{body}</Link> : <div className={`stat ${tone}`}>{body}</div>;
 }
 
 export function Skeleton({ rows = 5 }: { rows?: number }) {

@@ -4,7 +4,7 @@ import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import { ErrorBox, initials, avatarTone, useTitle } from "../components/ui";
-import AuthSide from "./AuthSide";
+import AuthSide, { AuthBrand } from "./AuthSide";
 
 // One-click demo sign-in. Build with VITE_SHOW_DEMO_ACCOUNTS=false to leave it out entirely.
 const SHOW_DEMO = import.meta.env.VITE_SHOW_DEMO_ACCOUNTS !== "false";
@@ -63,6 +63,7 @@ export default function Login() {
       <AuthSide />
       <main className="auth-main">
         <form className="auth-form" onSubmit={signIn}>
+          <AuthBrand />
           <div>
             <h2>Sign in</h2>
             <p className="sub">Welcome back. Enter your trade account details.</p>
