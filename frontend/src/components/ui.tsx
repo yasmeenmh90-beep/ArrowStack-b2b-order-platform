@@ -223,16 +223,18 @@ export function useAction() {
 }
 
 // ---------- Toasts ----------
-type Toast = { id: number; text: string; tone: "ok" | "error" };
-const ToastCtx = createContext<(text: string, tone?: Toast["tone"]) => void>(() => {});
+type ToastAction = { label: string; onClick: () => void };
+type Toast = { id: number; text: string; tone: "ok" | "error"; action?: ToastAction };
+const ToastCtx = createContext<(text: string, tone?: Toast["tone"], action?: ToastAction) => void>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const push = useCallback((text: string, tone: Toast["tone"] = "ok") => {
+  const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+  const push = useCallback((text: string, tone: Toast["tone"] = "ok", action?: ToastAction) => {
     const id = Date.now() + Math.random();
-    setToasts((t) => [...t, { id, text, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3800);
-  }, []);
+    setToasts((t) => [...t, { id, text, tone, action }]);
+    setTimeout(() => dismiss(id), action ? 12000 : 3800); // leave time to use the button
+  }, [dismiss]);
   return (
     <ToastCtx.Provider value={push}>
       {children}
@@ -241,6 +243,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div key={t.id} className={`toast ${t.tone}`}>
             {t.tone === "ok" ? <Icon.check size={16} /> : <Icon.alert size={16} />}
             {t.text}
+            {t.action && <button className="btn small" onClick={() => { dismiss(t.id); t.action!.onClick(); }}>{t.action.label}</button>}
           </div>
         ))}
       </div>

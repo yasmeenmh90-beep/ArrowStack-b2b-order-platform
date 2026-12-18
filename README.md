@@ -102,6 +102,12 @@ Password for all: `Password123!`. The login page also has one-click buttons for 
 | Customer | buyer@northwind.test | Northwind Hotels: 10% discount, no limit |
 | Applicant | owner@harbourbakery.test | Harbour Bakery: waiting for approval |
 
+### Configuration
+
+| Variable | Default | Effect |
+|---|---|---|
+| `VITE_SHOW_DEMO_ACCOUNTS` | `true` | Shows the one-click demo accounts on the sign-in page. Set to `false` to leave them out of the frontend. It is read at build time, so rebuild after changing it: `VITE_SHOW_DEMO_ACCOUNTS=false docker compose up --build`. |
+
 ### Try this
 
 1. **Apply for a trade account** from the login page, then open Mailpit and click the confirmation link.

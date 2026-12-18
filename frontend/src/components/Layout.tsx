@@ -5,7 +5,7 @@ import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import type { Company, Role } from "../types";
 import { Icon } from "./icons";
-import { initials, avatarTone } from "./ui";
+import { initials, avatarTone, useToast } from "./ui";
 
 type NavItem = { to: string; label: string; roles: Role[]; icon: ReactNode; group: "main" | "admin" };
 
@@ -36,6 +36,7 @@ export type LayoutContext = { refreshPending: () => void };
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const toast = useToast();
   const { count } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
@@ -99,6 +100,11 @@ export default function Layout() {
 
   const items = NAV.filter((n) => n.roles.includes(user.role));
   const crumbs = crumbsFor(location.pathname);
+
+  const signOut = () => {
+    setMenuOpen(false);
+    logout().catch(() => toast("Couldn't sign you out. You are still signed in.", "error", { label: "Retry", onClick: signOut }));
+  };
 
   const search = (e: FormEvent) => {
     e.preventDefault();
@@ -165,7 +171,7 @@ export default function Layout() {
               {menuOpen && (
                 <div className="menu">
                   <div className="menu-head"><b>{user.full_name}</b><span>{user.email}</span></div>
-                  <button onClick={() => { logout(); navigate("/login"); }}>
+                  <button onClick={signOut}>
                     <Icon.logout size={16} /> Sign out
                   </button>
                 </div>

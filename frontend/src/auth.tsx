@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, refreshSession, setUnauthorizedHandler, tokenStore } from "./api";
+import { api, endSession, refreshSession, setUnauthorizedHandler, tokenStore } from "./api";
 import type { Role, User } from "./types";
 
 interface AuthState {
@@ -9,7 +9,10 @@ interface AuthState {
   restoreError: unknown;
   restore: () => Promise<void>;
   login: (email: string, password: string) => Promise<User>;
-  logout: () => void;
+  /** Rejects, leaving the user signed in, if the server can't end the session. */
+  logout: () => Promise<void>;
+  /** True after a deliberate sign-out, so the next sign-in starts at the home page. */
+  signedOut: boolean;
   hasRole: (...roles: Role[]) => boolean;
 }
 
@@ -26,8 +29,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  const logout = useCallback(() => {
-    api.post("/auth/logout").catch(() => {}); // revoke the refresh token server-side
+  const [signedOut, setSignedOut] = useState(false);
+  const logout = useCallback(async () => {
+    await endSession();
+    setSignedOut(true);
     clear();
   }, [clear]);
 
@@ -54,13 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     tokenStore.set(res.access_token);
     setUser(res.user);
     setRestoreError(null);
+    setSignedOut(false);
     return res.user;
   };
 
   const hasRole = (...roles: Role[]) => !!user && roles.includes(user.role);
 
   return (
-    <AuthContext.Provider value={{ user, loading, restoreError, restore, login, logout, hasRole }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, loading, restoreError, restore, login, logout, signedOut, hasRole }}>{children}</AuthContext.Provider>
   );
 }
 

@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import { ErrorBox, initials, avatarTone } from "../components/ui";
 import AuthSide from "./AuthSide";
 
+// One-click demo sign-in. Build with VITE_SHOW_DEMO_ACCOUNTS=false to leave it out entirely.
+const SHOW_DEMO = import.meta.env.VITE_SHOW_DEMO_ACCOUNTS !== "false";
 const DEMO_PASSWORD = "Password123!";
 const DEMO = [
   { name: "Alice Admin", role: "Administrator", email: "admin@arrowdistrib.test" },
@@ -20,9 +22,8 @@ export function homeFor(role: string) {
 
 export default function Login() {
   const { user, login } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
-  const justApplied = (location.state as { applied?: string } | null)?.applied;
+  const { applied: justApplied, from } = (location.state ?? {}) as { applied?: string; from?: string };
   const [email, setEmail] = useState(justApplied ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<unknown>(null);
@@ -30,7 +31,8 @@ export default function Login() {
   const [resent, setResent] = useState(false);
   const [resendError, setResendError] = useState<unknown>(null);
 
-  if (user) return <Navigate to={homeFor(user.role)} replace />;
+  // Also what moves on after signing in. Pages the role can't open redirect to its home.
+  if (user) return <Navigate to={from ?? homeFor(user.role)} replace />;
 
   const signIn = async (e?: FormEvent, creds?: { email: string; password: string }) => {
     e?.preventDefault();
@@ -39,8 +41,7 @@ export default function Login() {
     setResent(false);
     setResendError(null);
     try {
-      const u = await login(creds?.email ?? email, creds?.password ?? password);
-      navigate(homeFor(u.role));
+      await login(creds?.email ?? email, creds?.password ?? password);
     } catch (err) {
       setError(err);
     } finally {
@@ -91,6 +92,7 @@ export default function Login() {
 
           <p className="auth-switch">New customer? <Link to="/signup">Apply for a trade account</Link></p>
 
+          {SHOW_DEMO && <>
           <div className="divider">Demo accounts</div>
           <div className="demo-grid">
             {DEMO.map((d) => (
@@ -105,6 +107,7 @@ export default function Login() {
               </button>
             ))}
           </div>
+          </>}
         </form>
       </main>
     </div>

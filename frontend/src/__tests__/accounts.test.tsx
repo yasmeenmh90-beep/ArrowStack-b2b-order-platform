@@ -9,6 +9,24 @@ const company = (id: number, name: string, approval_status: string) => ({
   rejection_reason: null, created_at: "2026-12-18T10:00:00Z", discount_percent: "5.00", credit_limit: "5000.00",
 });
 
+it("asks before deactivating a company, but not before reactivating", async () => {
+  let active = true;
+  const sent: unknown[] = [];
+  mockApi({
+    "POST /auth/refresh": () => [200, session("ADMIN")],
+    "GET /users": () => [200, []],
+    "GET /companies": () => [200, [{ ...company(2, "Cedar Cafe", "APPROVED"), is_active: active }]],
+    "PATCH /companies/2": (body) => { sent.push(body); active = (body as { is_active: boolean }).is_active; return [200, {}]; },
+  });
+  renderAt("/admin/accounts", <App />);
+  await userEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
+  expect(sent).toEqual([]);
+  await userEvent.click(within(screen.getByRole("dialog", { name: "Deactivate Cedar Cafe?" })).getByRole("button", { name: "Deactivate" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Reactivate" }));
+  await screen.findByRole("button", { name: "Deactivate" });
+  expect(sent).toEqual([{ is_active: false }, { is_active: true }]);
+});
+
 it("updates the sidebar badge as soon as an application is reviewed", async () => {
   let status = "PENDING";
   mockApi({

@@ -26,6 +26,11 @@ export default function Invoices() {
   const rows = invoices.data?.items ?? [];
   const sm = summary.data;
 
+  // "View invoice" on an order links here; older invoices aren't on the first page.
+  const fetchLinked = highlight > 0 && !!invoices.data && !rows.some((i) => i.id === highlight);
+  const linked = useLoad(async () => (fetchLinked ? api.get<Invoice>(`/invoices/${highlight}`) : null), [highlight, fetchLinked]);
+  const shown = fetchLinked && linked.data?.id === highlight ? [linked.data, ...rows] : rows;
+
   return (
     <>
       <PageHeader title="Invoices" subtitle="Invoices are issued automatically when an order is approved. Payment terms: 30 days." />
@@ -41,10 +46,11 @@ export default function Invoices() {
           options={[["", "All", sm?.total], ["UNPAID", "Unpaid", sm?.unpaid], ["OVERDUE", "Overdue", sm?.overdue], ["PAID", "Paid", sm?.paid], ["VOID", "Void", sm?.void]]} />
       </div>
       <ErrorBox error={invoices.error} onRetry={invoices.reload} />
+      <ErrorBox error={linked.error} onRetry={linked.reload} />
       {invoices.loading && !invoices.data && <Skeleton />}
       {invoices.data && (
         <div className="table-card">
-          {rows.length === 0 ? (
+          {shown.length === 0 ? (
             <Empty standalone={false} icon={<Icon.invoice />} title="No invoices">Invoices appear here once an order is approved.</Empty>
           ) : (
             <div className="table-scroll">
@@ -56,7 +62,7 @@ export default function Invoices() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((inv) => (
+                  {shown.map((inv) => (
                     <tr key={inv.id} className={inv.id === highlight ? "highlight" : undefined}>
                       <td className="cell-main">{inv.invoice_number}</td>
                       <td><Link to={`/orders/${inv.order_id}`}>{inv.order_number}</Link></td>
@@ -95,6 +101,7 @@ export default function Invoices() {
             await api.post(`/invoices/${paying.id}/pay`);
             toast(`Payment recorded for ${paying.invoice_number}`);
             invoices.reload();
+            linked.reload();
             summary.reload();
           }, () => setPaying(null))}
         >

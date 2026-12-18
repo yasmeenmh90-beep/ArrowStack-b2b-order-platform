@@ -38,6 +38,11 @@ function withSessionLock<T>(fn: () => Promise<T>): Promise<T> {
   return navigator.locks ? navigator.locks.request("b2b-session", fn) as Promise<T> : fn();
 }
 
+/** Ends the session on the server. Throws if that fails, because the refresh cookie would still work. */
+export function endSession(): Promise<void> {
+  return withSessionLock(() => api.post<void>("/auth/logout"));
+}
+
 async function requestRefresh(): Promise<Session | null> {
   let res: Response;
   try {

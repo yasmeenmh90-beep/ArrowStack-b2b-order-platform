@@ -29,3 +29,15 @@ it("closes the mobile menu on Escape and when the current page is tapped", async
   await userEvent.click(screen.getByRole("link", { name: "Orders" }));
   expect(open).toHaveAttribute("aria-expanded", "false");
 });
+
+it("stays signed in and offers a retry when sign-out fails", async () => {
+  let up = false;
+  mockApi({ "POST /auth/logout": () => (up ? [204, undefined] : [503, { error: {} }]) });
+  await userEvent.click(screen.getByRole("button", { name: /Test User/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(await screen.findByText(/You are still signed in/)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Orders" })).toBeInTheDocument();
+  up = true;
+  await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+});

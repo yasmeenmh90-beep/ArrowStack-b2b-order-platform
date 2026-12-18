@@ -8,6 +8,7 @@ import { Badge, Empty, ErrorBox, Modal, PageHeader, Segmented, Skeleton, initial
 import type { Company, Role, User } from "../types";
 
 const EMPTY_USER = { email: "", full_name: "", password: "", role: "CUSTOMER" as Role, company_id: "" };
+type Target = { path: string; name: string; kind: "company" | "user"; reload: () => void };
 type Tab = "applications" | "companies" | "users";
 
 export default function AdminAccounts() {
@@ -24,6 +25,8 @@ export default function AdminAccounts() {
   const [reviewing, setReviewing] = useState<{ company: Company; decision: "approve" | "reject" } | null>(null);
   const [reason, setReason] = useState("");
   const [terms, setTerms] = useState<{ company: Company; discount: string; limit: string } | null>(null);
+  const [deactivating, setDeactivating] = useState<Target | null>(null);
+  const deactivation = useAction();
   const termsAction = useAction();
   const action = useAction();
   const review = useAction();
@@ -58,12 +61,18 @@ export default function AdminAccounts() {
     });
   };
 
-  const toggle = (path: string, active: boolean, label: string, reload: () => void) =>
-    action.run(async () => {
-      await api.patch(path, { is_active: !active });
-      toast(`${label} ${active ? "deactivated" : "reactivated"}`);
-      reload();
-    });
+  const setActive = async (t: Target, active: boolean) => {
+    await api.patch(t.path, { is_active: active });
+    toast(`${t.name} ${active ? "reactivated" : "deactivated"}`);
+    t.reload();
+  };
+
+  /** Reactivating is harmless; deactivating signs people out, so it asks first. */
+  const toggle = (t: Target, isActive: boolean) => {
+    if (!isActive) return action.run(() => setActive(t, true));
+    deactivation.reset();
+    setDeactivating(t);
+  };
 
   const decide = () => {
     if (!reviewing) return;
@@ -173,7 +182,7 @@ export default function AdminAccounts() {
                           <div className="row-actions">
                           <button className="btn small" onClick={() => { termsAction.reset(); setTerms({ company: c, discount: String(Number(c.discount_percent)), limit: c.credit_limit ?? "" }); }}>Edit terms</button>
                           <button className="btn small ghost" disabled={action.busy}
-                            onClick={() => toggle(`/companies/${c.id}`, c.is_active, c.name, companies.reload)}>
+                            onClick={() => toggle({ path: `/companies/${c.id}`, name: c.name, kind: "company", reload: companies.reload }, c.is_active)}>
                             {c.is_active ? "Deactivate" : "Reactivate"}
                           </button>
                           </div>
@@ -258,7 +267,7 @@ export default function AdminAccounts() {
                       <td className="num">
                         {u.id !== me?.id && (
                           <button className="btn small ghost" disabled={action.busy}
-                            onClick={() => toggle(`/users/${u.id}`, u.is_active, u.full_name, users.reload)}>
+                            onClick={() => toggle({ path: `/users/${u.id}`, name: u.full_name, kind: "user", reload: users.reload }, u.is_active)}>
                             {u.is_active ? "Deactivate" : "Reactivate"}
                           </button>
                         )}
@@ -270,6 +279,16 @@ export default function AdminAccounts() {
             </div>
           </div>
         </>
+      )}
+
+      {deactivating && (
+        <Modal title={`Deactivate ${deactivating.name}?`} submitLabel="Deactivate" danger
+          busy={deactivation.busy} error={deactivation.error} onClose={() => setDeactivating(null)}
+          onSubmit={() => deactivation.run(() => setActive(deactivating, false), () => setDeactivating(null))}>
+          <p>{deactivating.kind === "company"
+            ? "All of this company's buyers lose access straight away. Existing orders and invoices are kept."
+            : "They are signed out and can't sign in again."} You can reactivate the {deactivating.kind} at any time.</p>
+        </Modal>
       )}
 
       {reviewing && (

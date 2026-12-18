@@ -44,6 +44,24 @@ describe("route guards", () => {
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
   });
 
+  it("returns to the requested page, with its filters, after sign-in", async () => {
+    const { urls } = mockApi({ "POST /auth/refresh": () => [401, { error: {} }], "POST /auth/login": () => [200, session("STAFF")] });
+    renderAt("/orders?status=PENDING", <App />);
+    await userEvent.click(await screen.findByRole("button", { name: /Sam Staff/ }));
+    expect(await screen.findByRole("heading", { name: "Orders" })).toBeInTheDocument();
+    expect(urls()).toContain("/orders?page=1&page_size=20&status=PENDING");
+  });
+
+  it("goes to the home page when the next user can't open the remembered one", async () => {
+    mockApi({
+      "POST /auth/refresh": () => [401, { error: {} }], "POST /auth/login": () => [200, session("CUSTOMER")],
+      "GET /cart": () => [200, CART], "GET /products/categories": () => [200, []],
+    });
+    renderAt("/admin/audit", <App />);
+    await userEvent.click(await screen.findByRole("button", { name: /Carla Buyer/ }));
+    expect(await screen.findByRole("heading", { name: "Catalog" })).toBeInTheDocument();
+  });
+
   it("offers a retry instead of the sign-in page when the session can't be checked", async () => {
     let up = false;
     mockApi({ "POST /auth/refresh": () => (up ? [200, session("STAFF")] : [503, { error: {} }]) });

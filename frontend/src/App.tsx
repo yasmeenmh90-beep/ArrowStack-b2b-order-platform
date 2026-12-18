@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
 import Layout from "./components/Layout";
 import { ErrorBox } from "./components/ui";
@@ -19,10 +19,12 @@ import type { Role } from "./types";
 
 /** Route guard. The API enforces roles too — this only keeps the UI tidy. */
 function Guard({ roles, children }: { roles?: Role[]; children: ReactNode }) {
-  const { user, loading, restoreError, restore } = useAuth();
+  const { user, loading, restoreError, restore, signedOut } = useAuth();
+  const { pathname, search } = useLocation();
   if (loading) return <div className="boot">Loading…</div>;
   if (!user && restoreError) return <div className="boot"><ErrorBox error={restoreError} onRetry={restore} /></div>;
-  if (!user) return <Navigate to="/login" replace />;
+  // Remember the requested page for after sign-in, unless the user chose to sign out.
+  if (!user) return <Navigate to="/login" replace state={signedOut ? null : { from: pathname + search }} />;
   if (roles && !roles.includes(user.role)) return <Navigate to={homeFor(user.role)} replace />;
   return <>{children}</>;
 }
