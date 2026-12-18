@@ -28,6 +28,7 @@ export default function Login() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [resent, setResent] = useState(false);
+  const [resendError, setResendError] = useState<unknown>(null);
 
   if (user) return <Navigate to={homeFor(user.role)} replace />;
 
@@ -35,6 +36,8 @@ export default function Login() {
     e?.preventDefault();
     setBusy(true);
     setError(null);
+    setResent(false);
+    setResendError(null);
     try {
       const u = await login(creds?.email ?? email, creds?.password ?? password);
       navigate(homeFor(u.role));
@@ -43,6 +46,11 @@ export default function Login() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const resend = () => {
+    setResendError(null);
+    api.post("/auth/resend-verification", { email }).then(() => setResent(true)).catch(setResendError);
   };
 
   const code = error instanceof ApiError ? error.code : null;
@@ -60,7 +68,7 @@ export default function Login() {
 
           {code === "email_unverified" ? (
             <div className="alert info"><Icon.mail size={16} /><span className="grow"><b>Confirm your email first.</b> Click the link we sent when you applied.{" "}
-              {resent ? "A new link is on its way." : <a href="#" onClick={(e) => { e.preventDefault(); api.post("/auth/resend-verification", { email }).then(() => setResent(true)).catch(() => setResent(true)); }}>Send a new link</a>}
+              {resent ? "A new link is on its way." : <a href="#" onClick={(e) => { e.preventDefault(); resend(); }}>Send a new link</a>}
             </span></div>
           ) : code === "account_pending" ? (
             <div className="alert info"><Icon.audit size={16} /><span className="grow"><b>Application under review.</b> You'll be able to sign in once an administrator approves your trade account.</span></div>
@@ -69,6 +77,7 @@ export default function Login() {
           ) : (
             <ErrorBox error={error} />
           )}
+          <ErrorBox error={resendError} />
 
           <label>
             Work email

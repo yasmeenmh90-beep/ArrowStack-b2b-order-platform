@@ -96,8 +96,10 @@ export default function AdminAccounts() {
           ["users", "Users", users.data?.length ?? 0],
         ]} />
       </div>
-      <ErrorBox error={action.error ?? users.error ?? companies.error} />
-      {!companies.data && <Skeleton />}
+      <ErrorBox error={action.error} />
+      <ErrorBox error={companies.error} onRetry={companies.reload} />
+      <ErrorBox error={users.error} onRetry={users.reload} />
+      {companies.loading && !companies.data && <Skeleton />}
 
       {/* ---------- Applications ---------- */}
       {companies.data && tab === "applications" && (
@@ -194,10 +196,10 @@ export default function AdminAccounts() {
           <p>Applies to new orders only. Existing orders keep the prices they were placed at.</p>
           <div className="two">
             <label>Discount (%) <span className="hint">0–50, off list price</span>
-              <input type="number" min="0" max="50" step="0.5" value={terms.discount} onChange={(e) => setTerms({ ...terms, discount: e.target.value })} />
+              <input type="number" min="0" max="50" step="0.01" value={terms.discount} onChange={(e) => setTerms({ ...terms, discount: e.target.value })} />
             </label>
             <label>Credit limit (EUR) <span className="hint">Empty = no limit</span>
-              <input type="number" min="0" step="100" value={terms.limit} onChange={(e) => setTerms({ ...terms, limit: e.target.value })} />
+              <input type="number" min="0" step="0.01" value={terms.limit} onChange={(e) => setTerms({ ...terms, limit: e.target.value })} />
             </label>
           </div>
         </Modal>

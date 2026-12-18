@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError, describeError, money, pct, refreshSession, setUnauthorizedHandler, tokenStore } from "../api";
+import { api, ApiError, describeError, download, money, pct, refreshSession, setUnauthorizedHandler, tokenStore } from "../api";
 import { mockFetch } from "./helpers";
 
 describe("formatting", () => {
@@ -38,6 +38,21 @@ describe("describeError", () => {
       .toBe("Too many attempts (try again in 42s)");
     expect(describeError(new ApiError(429, "rate_limited", "Too many attempts", { retry_after_seconds: 600 })))
       .toBe("Too many attempts (try again in 10 min)");
+  });
+});
+
+describe("download", () => {
+  it("reports a network failure in plain words", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await expect(download("/invoices/1/pdf", "x.pdf")).rejects.toMatchObject({ code: "network_error" });
+  });
+
+  it("signs out when the session has ended", async () => {
+    const signedOut = vi.fn();
+    setUnauthorizedHandler(signedOut);
+    mockFetch([401, { error: {} }], [401, { error: {} }]);
+    await expect(download("/invoices/1/pdf", "x.pdf")).rejects.toMatchObject({ status: 401 });
+    expect(signedOut).toHaveBeenCalledOnce();
   });
 });
 

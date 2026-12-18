@@ -40,6 +40,23 @@ describe("Login", () => {
   });
 });
 
+describe("Login resend", () => {
+  it("shows the error when the confirmation email can't be resent", async () => {
+    mockFetch(
+      [401, { error: {} }],
+      [403, { error: { code: "email_unverified", message: "confirm" } }],
+      [429, { error: { code: "rate_limited", message: "Too many requests", details: { retry_after_seconds: 600 } } }],
+    );
+    renderPage(<Login />);
+    await userEvent.type(await screen.findByLabelText("Work email"), "new@bakery.io");
+    await userEvent.type(screen.getByLabelText("Password"), "Bakery2026");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await userEvent.click(await screen.findByText("Send a new link"));
+    expect(await screen.findByText("Too many requests (try again in 10 min)")).toBeInTheDocument();
+    expect(screen.queryByText(/A new link is on its way/)).not.toBeInTheDocument();
+  });
+});
+
 describe("Signup", () => {
   async function fill(confirm = "Bistro2026") {
     await userEvent.type(await screen.findByLabelText("Business name"), "Riverside Bistro");
@@ -68,6 +85,18 @@ describe("Signup", () => {
     await userEvent.click(screen.getByRole("button", { name: "Submit application" }));
     expect(await screen.findByText("This business already has a trade account.")).toHaveClass("field-error");
     expect(screen.getByLabelText(/^Business name/)).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it.each([
+    ["tax_id", "String should have at most 50 characters"],
+    ["something_new", "Request validation failed — something_new: nope"],
+  ])("never hides an API error (%s)", async (field, shown) => {
+    const message = field === "tax_id" ? shown : "nope";
+    mockFetch([401, { error: {} }], [422, { error: { code: "validation_error", message: "Request validation failed", details: [{ field, message }] } }]);
+    renderPage(<Signup />);
+    await fill();
+    await userEvent.click(screen.getByRole("button", { name: "Submit application" }));
+    expect(await screen.findByText(shown)).toBeInTheDocument();
   });
 
   it("tells the applicant to check their inbox after submitting", async () => {

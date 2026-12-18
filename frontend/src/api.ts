@@ -72,57 +72,40 @@ export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
+/** Authenticated fetch. Refreshes an expired access token once, and turns every failure into an ApiError. */
+async function send(method: string, path: string, body?: BodyInit, contentType?: string, retried = false): Promise<Response> {
   const headers: Record<string, string> = {};
   const token = tokenStore.get();
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (contentType) headers["Content-Type"] = contentType;
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
-      method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      credentials: "same-origin",
-    });
+    res = await fetch(`${BASE}${path}`, { method, headers, body, credentials: "same-origin" });
   } catch {
     throw new ApiError(0, "network_error", "Cannot reach the server. Is the API running?", null);
   }
+  if (res.ok) return res;
 
-  if (res.status === 204) return undefined as T;
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    // Access token expired: refresh once and retry the original request.
-    if (res.status === 401 && !path.startsWith("/auth/") && !retried) {
-      if (await refreshSession()) return request<T>(method, path, body, true);
-      onUnauthorized();
-    }
-    const err = data?.error ?? {};
-    throw new ApiError(res.status, err.code ?? "error", err.message ?? res.statusText, err.details);
+  if (res.status === 401 && !path.startsWith("/auth/") && !retried) {
+    if (await refreshSession()) return send(method, path, body, contentType, true);
+    onUnauthorized();
   }
-  return data as T;
+  const err = (await res.json().catch(() => null))?.error ?? {};
+  throw new ApiError(res.status, err.code ?? "error", err.message ?? res.statusText, err.details);
 }
 
-/** Authenticated request that returns raw Response (file downloads, uploads). */
-async function raw(method: string, path: string, body?: BodyInit, retried = false): Promise<Response> {
-  const token = tokenStore.get();
-  const res = await fetch(`${BASE}${path}`, {
-    method, body, credentials: "same-origin",
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (res.status === 401 && !retried && (await refreshSession())) return raw(method, path, body, true);
-  if (!res.ok) {
-    const data = await res.json().catch(() => null);
-    const err = data?.error ?? {};
-    throw new ApiError(res.status, err.code ?? "error", err.message ?? res.statusText, err.details);
-  }
-  return res;
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = body === undefined
+    ? await send(method, path)
+    : await send(method, path, JSON.stringify(body), "application/json");
+  if (res.status === 204) return undefined as T;
+  return (await res.json().catch(() => null)) as T;
 }
 
 /** Download a file from the API (with auth) and save it with the server's filename. */
 export async function download(path: string, fallbackName: string) {
-  const res = await raw("GET", path);
+  const res = await send("GET", path);
   const name = res.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? fallbackName;
   const url = URL.createObjectURL(await res.blob());
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
@@ -135,7 +118,7 @@ export async function download(path: string, fallbackName: string) {
 export async function uploadFile<T>(path: string, file: File): Promise<T> {
   const form = new FormData();
   form.append("file", file);
-  return (await raw("POST", path, form)).json() as Promise<T>;
+  return (await send("POST", path, form)).json() as Promise<T>;
 }
 
 export const api = {

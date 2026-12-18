@@ -37,7 +37,7 @@ export default function Dashboard() {
         subtitle="Orders, stock and receivables at a glance."
         actions={<Link className="btn" to="/orders?status=PENDING">Review pending orders</Link>}
       />
-      <ErrorBox error={stats.error} />
+      <ErrorBox error={stats.error} onRetry={stats.reload} />
 
       {s && hasRole("ADMIN") && s.pending_applications > 0 && (
         <div className="alert warn">
@@ -47,7 +47,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {!s ? <Skeleton rows={3} /> : (
+      {!s ? (stats.loading && <Skeleton rows={3} />) : (
         <>
           <div className="stats">
             <Link to="/orders?status=PENDING" className={`stat ${pending ? "warn" : ""}`}>
@@ -108,6 +108,7 @@ export default function Dashboard() {
       <div className="dash-cols">
         <section className="table-card" style={{ marginBottom: 0 }}>
           <div className="section-head"><h2>Recent orders</h2><Link to="/orders">View all</Link></div>
+          {recent.error ? <div className="card-pad"><ErrorBox error={recent.error} onRetry={recent.reload} /></div> : null}
           {recent.data?.items.length === 0 && <Empty standalone={false} icon={<Icon.orders />} title="No orders yet">Customer orders will appear here.</Empty>}
           {!!recent.data?.items.length && (
             <div className="table-scroll">
@@ -131,6 +132,7 @@ export default function Dashboard() {
 
         <section className="table-card" style={{ marginBottom: 0 }}>
           <div className="section-head"><h2>Reorder list</h2><Link to="/admin/products">Inventory</Link></div>
+          {reorder.error ? <div className="card-pad"><ErrorBox error={reorder.error} onRetry={reorder.reload} /></div> : null}
           {reorder.data?.length === 0 && <Empty standalone={false} icon={<Icon.check />} title="Stock levels are healthy" />}
           {!!reorder.data?.length && (
             <table className="table">

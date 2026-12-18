@@ -44,7 +44,7 @@ export default function ImportProducts({ onClose, onDone }: { onClose: () => voi
       <p>
         New SKUs are created. Existing SKUs get their name, category, price, VAT and reorder level updated.
         Stock of existing products is never changed by an import — use Adjust stock for that.{" "}
-        <a href="#" onClick={(e) => { e.preventDefault(); download("/products/import/template", "products-template.csv"); }}>Download template</a>
+        <a href="#" onClick={(e) => { e.preventDefault(); action.run(() => download("/products/import/template", "products-template.csv")); }}>Download template</a>
       </p>
       <label>
         CSV file

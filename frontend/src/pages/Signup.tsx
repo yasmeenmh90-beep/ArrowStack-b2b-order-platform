@@ -64,7 +64,8 @@ export default function Signup() {
   };
 
   const err = (k: string) => fieldErrors[k] && <span className="field-error">{fieldErrors[k]}</span>;
-  const hasFieldErrors = Object.keys(fieldErrors).length > 0;
+  // Errors for fields without their own message slot still need to be shown somewhere.
+  const allShownInline = Object.keys(fieldErrors).length > 0 && Object.keys(fieldErrors).every((k) => k in EMPTY);
 
   return (
     <div className="auth">
@@ -93,7 +94,7 @@ export default function Signup() {
               <h2>Apply for a trade account</h2>
               <p className="sub">For businesses buying wholesale. Applications are reviewed before ordering is enabled.</p>
             </div>
-            {!hasFieldErrors && <ErrorBox error={error} />}
+            {!allShownInline && <ErrorBox error={error} />}
 
             <section className="form-section">
               <h3>Business details</h3>
@@ -105,11 +106,13 @@ export default function Signup() {
               <div className="two">
                 <label>
                   VAT number <span className="hint">Optional</span>
-                  <input {...set("tax_id")} placeholder="FR12345678901" />
+                  <input maxLength={50} aria-invalid={!!fieldErrors.tax_id} {...set("tax_id")} placeholder="FR12345678901" />
+                  {err("tax_id")}
                 </label>
                 <label>
                   Delivery address <span className="hint">Optional</span>
-                  <input autoComplete="street-address" {...set("billing_address")} placeholder="Street, city" />
+                  <input maxLength={1000} autoComplete="street-address" aria-invalid={!!fieldErrors.billing_address} {...set("billing_address")} placeholder="Street, city" />
+                  {err("billing_address")}
                 </label>
               </div>
             </section>
