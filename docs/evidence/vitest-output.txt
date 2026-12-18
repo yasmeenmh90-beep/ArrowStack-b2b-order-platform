@@ -1,18 +1,67 @@
- ✓ src/__tests__/auth-pages.test.tsx > Login > explains a pending application instead of 'invalid credentials' 246ms
- ✓ src/__tests__/auth-pages.test.tsx > Login > offers to resend the confirmation email when unverified 158ms
- ✓ src/__tests__/auth-pages.test.tsx > Signup > blocks submit while passwords don't match 262ms
- ✓ src/__tests__/auth-pages.test.tsx > Signup > shows API field errors next to the right input 290ms
- ✓ src/__tests__/auth-pages.test.tsx > Signup > tells the applicant to check their inbox after submitting 215ms
- ✓ src/__tests__/ui.test.tsx > Badge > shows a readable label for known statuses 26ms
- ✓ src/__tests__/ui.test.tsx > Pager > shows the visible range and disables Previous on the first page 58ms
- ✓ src/__tests__/ui.test.tsx > Pager > handles the last partial page and hides buttons for a single page 10ms
- ✓ src/__tests__/ui.test.tsx > Segmented > marks the selected option and reports changes 12ms
- ✓ src/__tests__/api.test.ts > formatting > formats VAT rates and discounts as percentages 2ms
- ✓ src/__tests__/api.test.ts > formatting > formats money in euros 11ms
+ ✓ src/__tests__/ui.test.tsx > Badge > shows a readable label for known statuses 221ms
+ ✓ src/__tests__/ui.test.tsx > Pager > shows the visible range and disables Previous on the first page 248ms
+ ✓ src/__tests__/ui.test.tsx > Pager > handles the last partial page and hides buttons for a single page 8ms
+ ✓ src/__tests__/dashboard.test.tsx > shows every failed section with a retry instead of an endless skeleton 456ms
+ ✓ src/__tests__/ui.test.tsx > Segmented > marks the selected option and reports changes 118ms
+ ✓ src/__tests__/invoices.test.tsx > fetches a linked invoice that isn't on the page and shows it first 524ms
+ ✓ src/__tests__/invoices.test.tsx > doesn't fetch or duplicate a linked invoice that is already listed 88ms
+ ✓ src/__tests__/cart.test.tsx > Cart quantity > saves a multi-digit quantity once and blocks checkout until it is saved 705ms
+ ✓ src/__tests__/cart.test.tsx > Cart quantity > restores the saved quantity when the box is left empty 79ms
+ ✓ src/__tests__/modal.test.tsx > is named by its title, focuses the first field, and returns focus when closed 303ms
+ ✓ src/__tests__/modal.test.tsx > stays open when a press that began inside ends on the backdrop 21ms
+ ✓ src/__tests__/cart.test.tsx > Cart quantity > caps the quantity at the available stock 58ms
+ ✓ src/__tests__/guards.test.tsx > route guards > CUSTOMER opening /dashboard sees Catalog 348ms
+ ✓ src/__tests__/layout.test.tsx > closes the user menu on Escape and returns focus to its button 395ms
+ ✓ src/__tests__/guards.test.tsx > route guards > CUSTOMER opening /admin/products sees Catalog 33ms
+ ✓ src/__tests__/guards.test.tsx > route guards > CUSTOMER opening /admin/accounts sees Catalog 36ms
+ ✓ src/__tests__/guards.test.tsx > route guards > CUSTOMER opening /admin/audit sees Catalog 34ms
+ ✓ src/__tests__/guards.test.tsx > route guards > CUSTOMER opening /cart sees Cart 16ms
+ ✓ src/__tests__/filters.test.tsx > filters in the URL > reads status, search and page from the URL 389ms
+ ✓ src/__tests__/filters.test.tsx > filters in the URL > ignores invalid values in the URL 34ms
+ ✓ src/__tests__/auth-pages.test.tsx > Login > explains a pending application instead of 'invalid credentials' 744ms
+ ✓ src/__tests__/accounts.test.tsx > asks before deactivating a company, but not before reactivating 470ms
+ ✓ src/__tests__/layout.test.tsx > closes the mobile menu on Escape and when the current page is tapped 80ms
+ ✓ src/__tests__/guards.test.tsx > route guards > STAFF opening /admin/accounts sees Overview 24ms
+ ✓ src/__tests__/guards.test.tsx > route guards > STAFF opening /admin/audit sees Overview 18ms
+ ✓ src/__tests__/guards.test.tsx > route guards > STAFF opening /cart sees Overview 20ms
+ ✓ src/__tests__/guards.test.tsx > route guards > STAFF opening /admin/products sees Inventory 16ms
+ ✓ src/__tests__/guards.test.tsx > route guards > ADMIN opening /admin/accounts sees Customers & users 12ms
+ ✓ src/__tests__/guards.test.tsx > route guards > ADMIN opening /admin/audit sees Audit log 10ms
+ ✓ src/__tests__/filters.test.tsx > filters in the URL > returns to page 1 when a filter changes 69ms
+ ✓ src/__tests__/filters.test.tsx > filters in the URL > resets every filter when the sidebar link is clicked 47ms
+ ✓ src/__tests__/accounts.test.tsx > updates the sidebar badge as soon as an application is reviewed 151ms
+ ✓ src/__tests__/layout.test.tsx > stays signed in and offers a retry when sign-out fails 92ms
+ ✓ src/__tests__/layout.test.tsx > sets the page title and offers a skip link to the content 26ms
+ ✓ src/__tests__/guards.test.tsx > route guards > sends a signed-out visitor to the sign-in page 25ms
+ ✓ src/__tests__/guards.test.tsx > route guards > returns to the requested page, with its filters, after sign-in 46ms
+ ✓ src/__tests__/guards.test.tsx > route guards > goes to the home page when the next user can't open the remembered one 46ms
+ ✓ src/__tests__/auth-pages.test.tsx > Login > offers to resend the confirmation email when unverified 186ms
+ ✓ src/__tests__/layout.test.tsx > keeps the menu usable when a page crashes 109ms
+ ✓ src/__tests__/guards.test.tsx > route guards > offers a retry instead of the sign-in page when the session can't be checked 38ms
+ ✓ src/__tests__/filters.test.tsx > filters in the URL > global search drops the status filter and can be repeated 226ms
+ ✓ src/__tests__/auth-pages.test.tsx > Login resend > shows the error when the confirmation email can't be resent 177ms
+ ✓ src/__tests__/filters.test.tsx > filters in the URL > sends one request for a typed word, not one per key 313ms
+ ✓ src/__tests__/api.test.ts > formatting > formats VAT rates and discounts as percentages 1ms
+ ✓ src/__tests__/api.test.ts > formatting > pluralises counts 0ms
+ ✓ src/__tests__/api.test.ts > formatting > shows a calendar date as the same day in every time zone 16ms
+ ✓ src/__tests__/api.test.ts > formatting > formats money in euros 4ms
  ✓ src/__tests__/api.test.ts > describeError > lists field-level validation errors 0ms
  ✓ src/__tests__/api.test.ts > describeError > explains stock problems with requested vs available 0ms
  ✓ src/__tests__/api.test.ts > describeError > tells the user how long to wait when rate limited 0ms
- ✓ src/__tests__/api.test.ts > request with expired access token > refreshes once and retries the original request 4ms
- ✓ src/__tests__/api.test.ts > request with expired access token > gives up and surfaces the 401 if refresh fails 1ms
+ ✓ src/__tests__/api.test.ts > download > reports a network failure in plain words 1ms
+ ✓ src/__tests__/api.test.ts > download > signs out when the session has ended 2ms
+ ✓ src/__tests__/api.test.ts > request with expired access token > refreshes once and retries the original request 1ms
+ ✓ src/__tests__/api.test.ts > request with expired access token > signs out when the refresh itself is rejected with 401 1ms
+ ✓ src/__tests__/api.test.ts > request with expired access token > stays signed in when the refresh fails with 429, and can retry 1ms
+ ✓ src/__tests__/api.test.ts > request with expired access token > stays signed in when the refresh fails with 503, and can retry 0ms
+ ✓ src/__tests__/api.test.ts > request with expired access token > stays signed in when the network drops during the refresh 0ms
+ ✓ src/__tests__/api.test.ts > request with expired access token > refreshes inside a cross-tab lock when the browser supports it 0ms
  ✓ src/__tests__/api.test.ts > request with expired access token > never stores the token in localStorage 0ms
-      Tests  17 passed (17)
+ ✓ src/__tests__/auth-pages.test.tsx > Signup > blocks submit while passwords don't match 277ms
+ ✓ src/__tests__/useLoad.test.tsx > ignores a slow reply to an earlier search 62ms
+ ✓ src/__tests__/useLoad.test.tsx > ignores a late error from an earlier search and stays loading until the current one ends 12ms
+ ✓ src/__tests__/auth-pages.test.tsx > Signup > shows API field errors next to the right input 226ms
+ ✓ src/__tests__/auth-pages.test.tsx > Signup > never hides an API error (tax_id) 221ms
+ ✓ src/__tests__/auth-pages.test.tsx > Signup > never hides an API error (something_new) 183ms
+ ✓ src/__tests__/auth-pages.test.tsx > Signup > tells the applicant to check their inbox after submitting 208ms
+      Tests  66 passed (66)
