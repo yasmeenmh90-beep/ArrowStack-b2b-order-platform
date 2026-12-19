@@ -26,7 +26,7 @@ export default function AuthSide() {
       </div>
 
       <div>
-        <h1>Wholesale ordering for cafés, hotels and restaurants</h1>
+        <h1>Wholesale ordering for <em>cafés, hotels</em> and restaurants</h1>
         <p className="lede">One trade account for your whole team, with live stock, your negotiated prices and every order tracked to delivery.</p>
 
         {/* A static preview of the product: what an order looks like inside the app */}
