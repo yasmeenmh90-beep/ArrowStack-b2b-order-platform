@@ -1,6 +1,6 @@
 # Test and validation evidence
 
-## Summary (updated 2026-12-18)
+## Summary (updated 2026-12-23)
 
 | Check | Result | Raw output |
 |---|---|---|
@@ -9,10 +9,10 @@
 | Frontend unit tests (Vitest + Testing Library) | **67 passed** | `evidence/vitest-output.txt` |
 | Frontend: `tsc --noEmit` (strict) + `vite build` | Passes | — |
 | Performance at 10,000 orders | Invoice list 325 ms → 7.5 ms | `performance.md`, `evidence/perf-results.json` |
-| Browser smoke test (Playwright, Chromium) | Full flow passes, no console errors | `screenshots/` |
+| Browser smoke test (Playwright, Chromium) | Full flow passes, no console errors | `evidence/e2e-smoke.txt`, `screenshots/` |
 | `docker compose config` | Valid | — |
-| GitHub Actions CI (`.github/workflows/ci.yml`) | All three jobs (backend, frontend, end-to-end) run locally with the exact CI commands on 2026-12-15: pass. First run on GitHub pending the initial push. | Actions tab once pushed |
-| `docker compose up` | Runs on macOS with Docker Desktop (verified 2026-12-14): all three containers start, app served on :8080 | Screen recording |
+| GitHub Actions CI (`.github/workflows/ci.yml`) | Three jobs: backend, frontend and end-to-end, on every push. | CI badge in the README, Actions tab |
+| `docker compose up` | Runs on macOS with Docker Desktop (first verified 2026-12-14, rebuilt 2026-12-23): all containers start, app served on :8080 | — |
 
 ## What the tests cover
 
@@ -34,8 +34,11 @@ httpOnly + SameSite=Strict cookie scoped to `/api/v1/auth`; 15-minute access tok
 **CSV import & PDF** (`test_import_and_pdf.py`, 5 tests)
 Dry run writes nothing; import creates and updates but never changes existing stock; any invalid row (bad SKU, negative price, duplicate) means nothing is written, with row numbers; header checks; Excel BOM tolerated; customers can't import; PDF is a real PDF, downloadable by the owning company and staff, 404 for other companies.
 
-**Orders & invoices** (`test_orders_and_invoices.py`, 10 tests)
-Empty cart rejected; checkout totals (subtotal + 20% VAT), stock reservation, cart cleared, price snapshot survives a later price change; checkout fails with no side effects if stock fell after carting; full lifecycle with invoice issue, illegal jump rejected, admin-only payment, double payment rejected, audit trail present; cancellation needs a reason, restocks and voids the invoice; customer can cancel own pending order but not an approved one; tenant isolation for orders, invoices and status changes; **two concurrent checkouts for the last 5 units → exactly one succeeds, stock ends at 0**; dashboard counts.
+**Orders & invoices** (`test_orders_and_invoices.py`, 16 tests)
+Empty cart rejected; checkout totals (subtotal + 20% VAT), stock reservation, cart cleared, price snapshot survives a later price change; checkout fails with no side effects if stock fell after carting; full lifecycle with invoice issue, illegal jump rejected, admin-only payment, double payment rejected, audit trail present; cancellation needs a reason, restocks and voids the invoice; customer can cancel own pending order but not an approved one; tenant isolation for orders, invoices and status changes; **two concurrent checkouts for the last 5 units → exactly one succeeds, stock ends at 0**; one cart submitted four times at once → one order; parallel cancels restock once; parallel approvals issue one invoice; cancelling a paid order makes a refund due, which an admin records once; dashboard counts.
+
+**Hardening** (`test_hardening.py`, 12 cases)
+`null` for a required field is a 422 on products, companies and users; optional fields can still be cleared; production refuses a guessable signing key and accepts a random one.
 
 ## Browser smoke test
 
@@ -43,7 +46,7 @@ Script: `scripts/smoke_test.py` (updated 2026-12-14 for signup and the enterpris
 
 0. A new business applies via the signup page; signing in shows "Application under review". Admin sees "2 trade account applications" on the overview, approves the new one and rejects Harbour Bakery with a reason. The approved buyer can then sign in and lands on the catalog; the rejected applicant sees the reason.
 
-1. Customer (Cedar Street Cafe) logs in, sees 10 products with stock badges, uses the quantity stepper to add 4 × Arabica and 1 × Green Tea, sidebar cart count shows 5, adds an order note, places order → `ORD-000001`, €96.90 incl. VAT.
+1. Customer (Cedar Street Cafe) logs in, sees 10 products with stock badges, uses the quantity stepper to add 4 × Arabica and 1 × Green Tea, sidebar cart count shows 5, adds an order note, places order → `ORD-000001`, €80.95 incl. VAT after the 5% discount.
 2. Staff logs in, approves via confirmation dialog (invoice `INV-000001` issued), ships, sees "Mark as delivered" as the only next action. Adjusts Cup Lids stock +20 with a reason via the stock dialog.
 3. Admin records the payment; audit log shows sign-ins, order placed, invoice issued, two status changes, stock adjustment and payment, each with actor and readable details.
 4. Customer from another company opens `/admin/audit` → redirected to catalog; opens Cedar's order URL → "Order not found".

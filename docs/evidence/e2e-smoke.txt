@@ -1,0 +1,13 @@
+# 2026-12-23  scripts/smoke_test.py, Chrome against the API and a freshly seeded PostgreSQL 16
+unverified login -> Confirm your email first. Click the link
+pending login -> Application under review. You'll be able
+approved buyer lands on: http://localhost:5173/catalog
+sidebar cart count: 5
+csv import -> Decaf created
+invoice pdf -> INV-000001.pdf
+rejected login -> Application not approved. Outside our delivery area
+customer at /admin/audit -> http://localhost:5173/catalog
+other company's order -> Order not found
+Try again
+console errors: []
+SMOKE TEST PASSED

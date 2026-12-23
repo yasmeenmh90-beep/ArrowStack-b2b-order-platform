@@ -83,12 +83,14 @@ The transition table is a single dict (`TRANSITIONS` in `services/orders.py`) ma
 
 Checkout runs in one transaction:
 
-1. Load the cart.
+1. Lock the company row, then load the cart. A repeated submit waits here and then finds an empty cart. The lock also protects the credit limit.
 2. `SELECT … FROM products WHERE id IN (…) ORDER BY id FOR UPDATE` — row locks in a fixed order so two checkouts can't deadlock.
 3. Re-check every line against locked stock. If any line fails, raise before writing anything.
 4. Create the order and items, decrement stock, delete the cart, write the audit entry, commit.
 
 A second checkout for the same products waits at step 2, then sees the reduced stock. The database CHECK `stock_qty >= 0` is a second line of defence. `test_concurrent_checkouts_never_oversell` races two threads for the last 5 units and asserts exactly one 201 and one 422.
+
+Status changes lock and re-read the order row before checking the transition, so parallel cancels return stock once and parallel approvals issue one invoice.
 
 ## Security
 

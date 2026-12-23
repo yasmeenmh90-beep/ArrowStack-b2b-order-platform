@@ -13,7 +13,6 @@
 
 <sub>Arrowstack Full Stack Development Internship · Project 1 · All companies, products and orders are simulated</sub>
 
-<!-- Demo video: replace with your link, e.g. [▶ Watch the 3-minute demo](https://youtu.be/...) -->
 
 <img src="docs/screenshots/05-dashboard.png" alt="Operations overview" width="900">
 
@@ -214,6 +213,7 @@ docs/            requirements, architecture, decisions, security,
 | [Performance](docs/performance.md) | 10,000-order benchmark, query plans, honest reading of the numbers |
 | [Test evidence](docs/test-evidence.md) | What each test covers, raw outputs, bugs found |
 | [Work log](docs/work-log.md) | Dated progress |
+| [Presentation guide](docs/presentation.md) | Demo script and viva answers |
 
 ## Limitations
 

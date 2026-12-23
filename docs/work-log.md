@@ -46,3 +46,17 @@ Dated record of progress, as required by the submission rules. Add an entry each
 - UI enhancements from a stakeholder review: branded sign-in panel with a product preview; 14-day orders chart on the overview (hover tooltip, screen-reader table); order activity timeline built from the audit log (customers see "ArrowDistrib team" rather than staff names); category thumbnails; sticky cart bar with running total; colour-coded avatars.
 - New endpoints: `GET /orders/{id}/history` and a `daily` series on `/dashboard`, with 2 new tests (64 total).
 - Found and fixed a timezone bug: the chart compared the server's local date with UTC order dates, so today's orders disappeared for part of the day.
+
+### 2026-12-18
+- Reviewed the frontend and fixed the findings in ten steps: cart quantities, stale search results, sessions shared across tabs, hidden errors, accessible dialogs and menus, phone layouts, filters in the URL, date handling, linked invoices, page titles and an error boundary. Details in `docs/test-evidence.md`.
+- Redesigned all pages for a richer look and updated the README and test evidence.
+
+### 2026-12-19
+- Premium visual refresh of the interface (styles only, no change in behaviour).
+
+### 2026-12-23
+- Fixed duplicate orders and repeated restocking when requests arrive at the same moment (D-25).
+- Added refund tracking for orders cancelled after payment (D-26).
+- Hardened the configuration: required signing key (D-27), safer client IP handling, `null` values rejected with a clear error.
+- Tests now: 80 backend, 67 frontend, browser flow passing. Rebuilt and ran the stack with Docker.
+- Retook the screenshots, corrected outdated documentation and prepared the presentation.

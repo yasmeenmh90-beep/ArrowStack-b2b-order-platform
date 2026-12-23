@@ -33,13 +33,14 @@ All data is simulated. No real companies, customers or payment systems are invol
 - Per-user cart with live stock checks
 - Checkout that reserves stock atomically
 - Order lifecycle: `PENDING → APPROVED → SHIPPED → DELIVERED`, with cancellation
-- Invoice issued automatically on approval (net-30), voided on cancellation, marked paid by admin
-- Append-only audit log of every state change and login attempt
+- Invoice issued automatically on approval (net-30), voided on cancellation (or marked refund due if already paid), payments and refunds recorded by an admin
+- Audit log of every state change and login attempt
 - Operations dashboard (orders by status, low/out-of-stock, unpaid and overdue invoices)
 - PostgreSQL with Alembic migrations, Docker Compose deployment
 
 ### Out of scope (v1)
-- Real payments, PDF invoices, emails/notifications
+- Real payments and refunds (both are recorded, no money moves)
+- Order-status emails (only account emails are sent: confirmation, new application, approval, rejection)
 - Customer-specific price lists per product (a single discount % per customer is supported)
 - Partial shipments, back-orders, returns
 - Multi-warehouse stock
@@ -49,8 +50,8 @@ All data is simulated. No real companies, customers or payment systems are invol
 
 | Input | Output |
 |---|---|
-| Login credentials | JWT access token (60 min) |
-| Cart lines (product, quantity) | Priced cart with 20% VAT and stock warnings |
+| Login credentials | 15-minute JWT access token and a rotating refresh cookie |
+| Cart lines (product, quantity) | Priced cart with customer discount, VAT per product and stock warnings |
 | Checkout request | `PENDING` order with price snapshot; stock reserved |
 | Status change (+ reason for cancellations) | Updated order; invoice issued/voided; stock restored on cancel |
 | Stock adjustment (delta + reason) | New stock level; audit entry |
@@ -103,6 +104,7 @@ Each criterion maps to automated evidence in `backend/tests/` (see `docs/test-ev
 | AC-20 | Applicants must confirm their email before approval; approval/rejection emails are sent | `test_registration.py` |
 | AC-21 | CSV import validates every row and writes nothing on error; invoice PDF downloads for the owning company only | `test_import_and_pdf.py` |
 | AC-22 | Invoice list stays fast at 10,000 orders | `docs/performance.md` (325 ms → 7.5 ms) |
+| AC-23 | Parallel checkouts of one cart create one order; parallel cancels restock once; cancelling a paid order makes a refund due | `test_double_checkout_of_one_cart_creates_one_order`, `test_simultaneous_cancels_restock_only_once`, `test_cancelling_a_paid_order_makes_a_refund_due` |
 | AC-17 | Admin approval lets the buyer sign in and order; rejection blocks sign-in and shows the reason; staff cannot decide | `test_admin_approves_then_buyer_can_order`, `test_rejected_application_shows_reason` |
 
 ## 7. Success metrics
@@ -110,3 +112,23 @@ Each criterion maps to automated evidence in `backend/tests/` (see `docs/test-ev
 - All acceptance criteria above pass on a clean PostgreSQL database.
 - A mentor can run the project from the README in under 10 minutes.
 - No order in the system references more stock than was available when it was placed.
+
+## 8. Handbook requirements and delivery checklist
+
+| Handbook requirement (section 5) | Evidence |
+|---|---|
+| Role-based access | AC-3, AC-12; `test_auth_and_roles.py` |
+| REST API integration | Every screen uses `/api/v1`; OpenAPI at `/docs`; browser smoke test |
+| Relational database with migrations | AC-14; `evidence/migration-check.txt` |
+| Validation and error handling | AC-4, AC-8; `test_hardening.py` |
+| Audit-friendly activity records | AC-10, AC-13; audit log screenshot 09 |
+| Deployment-ready configuration | `docker-compose.yml`, health checks, `.env.example`, CI workflow |
+
+| Deliverable (section 11) | Where |
+|---|---|
+| Source files | `backend/`, `frontend/` |
+| Requirements and implementation documents | This file, `architecture.md`, `decision-log.md` |
+| Test and validation evidence | `test-evidence.md`, `evidence/`, `screenshots/` |
+| README | `README.md` |
+| Presentation or demo | `presentation.md` (demo script and viva answers) |
+| Version-controlled repository | Git history on GitHub |
