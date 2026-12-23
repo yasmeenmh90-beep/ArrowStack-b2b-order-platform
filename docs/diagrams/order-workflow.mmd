@@ -1,0 +1,7 @@
+stateDiagram-v2
+    [*] --> PENDING: customer places order<br/>(stock reserved)
+    PENDING --> APPROVED: staff approves<br/>(invoice issued, net 30)
+    APPROVED --> SHIPPED
+    SHIPPED --> DELIVERED
+    PENDING --> CANCELLED: customer or staff
+    APPROVED --> CANCELLED: staff<br/>(stock returned, invoice voided<br/>or refund due if already paid)

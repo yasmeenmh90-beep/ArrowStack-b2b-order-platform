@@ -53,23 +53,9 @@
 
 ## How it works
 
-```mermaid
-flowchart LR
-    B[Browser<br/>React + TypeScript] -->|/api/v1, JWT| N[nginx]
-    N --> A[FastAPI<br/>routers → services]
-    A --> P[(PostgreSQL 16<br/>Alembic migrations)]
-    A -->|SMTP| M[Mailpit<br/>local inbox]
-```
+<img src="docs/diagrams/architecture.png" alt="Architecture: the browser calls nginx, nginx calls FastAPI, and FastAPI uses PostgreSQL and Mailpit" width="900">
 
-```mermaid
-stateDiagram-v2
-    [*] --> PENDING: customer places order<br/>(stock reserved)
-    PENDING --> APPROVED: staff approves<br/>(invoice issued, net 30)
-    APPROVED --> SHIPPED
-    SHIPPED --> DELIVERED
-    PENDING --> CANCELLED: customer or staff
-    APPROVED --> CANCELLED: staff<br/>(stock returned, invoice voided<br/>or refund due if already paid)
-```
+<img src="docs/diagrams/order-workflow.png" alt="Order workflow: pending, approved, shipped, delivered; pending and approved orders can be cancelled" width="429">
 
 New businesses follow their own path: **apply → confirm email → admin approves or rejects (with a reason) → sign in**. They're emailed at each step.
 

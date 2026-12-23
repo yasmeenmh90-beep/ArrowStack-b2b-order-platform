@@ -1,0 +1,5 @@
+flowchart LR
+    B[Browser<br/>React + TypeScript] -->|/api/v1, JWT| N[nginx]
+    N --> A[FastAPI<br/>routers → services]
+    A --> P[(PostgreSQL 16<br/>Alembic migrations)]
+    A -->|SMTP| M[Mailpit<br/>local inbox]
