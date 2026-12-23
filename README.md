@@ -13,6 +13,7 @@
 
 <sub>Arrowstack Full Stack Development Internship · Project 1 · All companies, products and orders are simulated</sub>
 
+[Run it](#run-it) · [Screenshots](#screenshots) · [Slides (PDF)](docs/presentation.pdf) · [Demo script](docs/presentation.md) · [Documentation](#documentation)
 
 <img src="docs/screenshots/05-dashboard.png" alt="Operations overview" width="900">
 
@@ -26,13 +27,14 @@
 |---|---|
 | **Customer (buyer)** | Apply for a trade account, browse the catalog at their negotiated prices, order within their credit limit, track orders, download invoice PDFs |
 | **Staff (operations)** | Approve, ship and deliver orders, manage stock (every change needs a reason), bulk-import products from CSV |
-| **Admin** | Review trade-account applications, set each customer's discount and credit limit, record payments, read the full audit log |
+| **Admin** | Review trade-account applications, set each customer's discount and credit limit, record payments and refunds, read the full audit log |
 
 ## Highlights
 
 - **Never oversells.** Checkout locks the product rows and reserves stock in one transaction. Tests race two customers for the last 5 units, and one customer submitting the same cart several times: exactly one order succeeds.
+- **Refunds are not forgotten.** Cancelling a paid order returns the stock and marks the invoice *Refund due* until an admin records the refund.
 - **Real pricing rules.** VAT per product (5.5% food, 20% standard), a discount per customer, and a credit limit checked at checkout. Order lines keep a snapshot of the price, so later catalog changes never alter past orders or invoices.
-- **Secure sign-in.** A 15-minute access token held in memory only, plus a rotating refresh token in an httpOnly cookie with reuse detection. Rate limits on login and signup. Other companies' data returns 404. → [security notes](docs/security.md)
+- **Secure sign-in.** A 15-minute access token held in memory only, plus a rotating refresh token in an httpOnly cookie with reuse detection. Rate limits on login and signup, and no default signing key. Other companies' data returns 404. → [security notes](docs/security.md)
 - **Measured performance.** At 10,000 orders the invoice list took **325 ms and returned 1.9 MB**. After pagination and query-matching indexes: **7.5 ms and 6.5 KB**. → [before/after report](docs/performance.md)
 - **Full audit trail.** Every state change and failed sign-in is logged in the same database transaction as the change itself.
 - **Tested end to end.** 80 backend tests on real PostgreSQL, 67 frontend tests, and a Playwright browser test of the whole journey, all running in CI on every push.
@@ -46,6 +48,8 @@
 | ![Order](docs/screenshots/06-order-staff.png) | ![Applications](docs/screenshots/14-applications.png) |
 | **CSV import with row-level errors** | **Audit log** |
 | ![Import](docs/screenshots/15-import-errors.png) | ![Audit log](docs/screenshots/09-audit-log.png) |
+| **Refund due after cancelling a paid order** | **Stock adjustment with a reason** |
+| ![Refund due](docs/screenshots/16-refund-due.png) | ![Stock adjustment](docs/screenshots/07a-stock-modal.png) |
 
 ## How it works
 
@@ -69,7 +73,7 @@ stateDiagram-v2
 
 New businesses follow their own path: **apply → confirm email → admin approves or rejects (with a reason) → sign in**. They're emailed at each step.
 
-More detail: [architecture and data model](docs/architecture.md) · [decision log](docs/decision-log.md) (24 decisions with trade-offs)
+More detail: [architecture and data model](docs/architecture.md) · [decision log](docs/decision-log.md) (27 decisions with trade-offs)
 
 ## Run it
 
@@ -115,6 +119,7 @@ Password for all: `Password123!`. The login page also has one-click buttons for 
 | Variable | Default | Effect |
 |---|---|---|
 | `JWT_SECRET` | none (required) | Signs access tokens. In Docker the API refuses to start with a placeholder or anything under 32 characters. |
+| `API_PORT` | `8000` | Port for the API docs on your machine. Change it in `.env` if 8000 is already in use. The app itself stays on 8080. |
 | `VITE_SHOW_DEMO_ACCOUNTS` | `true` | Shows the one-click demo accounts on the sign-in page. Set to `false` to leave them out of the frontend. It is read at build time, so rebuild after changing it: `VITE_SHOW_DEMO_ACCOUNTS=false docker compose up --build`. |
 
 ### Try this
@@ -123,7 +128,8 @@ Password for all: `Password123!`. The login page also has one-click buttons for 
 2. Sign in as **Admin** → *Customers & users → Applications* → approve it and set a discount and credit limit.
 3. Sign in as your new account, order something, and try going over the credit limit.
 4. Sign in as **Staff** → approve and ship the order → download the invoice PDF.
-5. Sign in as **Northwind** and paste the URL of another company's order: *Order not found*.
+5. Sign in as **Admin** → record the payment. Then place, approve and pay for a second order and cancel it: its invoice becomes *Refund due*.
+6. Sign in as **Northwind** and paste the URL of another company's order: *Order not found*.
 
 <details>
 <summary><b>Run without Docker (local development)</b></summary>
@@ -167,7 +173,7 @@ CI ([`ci.yml`](.github/workflows/ci.yml)) runs three jobs on every push:
 | Frontend | Unit tests, strict TypeScript check, production build |
 | End-to-end | Real browser: signup → email confirmation → approval → discounted order and credit check → ship → CSV import → payment → PDF → data isolation. Fails on any console error. |
 
-Highlights from the test suite: a concurrent-checkout race, refresh-token reuse detection, the credit limit freeing up after payment, all-or-nothing CSV import, and company isolation on every endpoint. The tests also caught real bugs along the way; they're listed in [test evidence](docs/test-evidence.md).
+Highlights from the test suite: concurrent-checkout, double-submit and parallel-cancel races, refresh-token reuse detection, the credit limit freeing up after payment, all-or-nothing CSV import, and company isolation on every endpoint. The tests also caught real bugs along the way; they're listed in [test evidence](docs/test-evidence.md).
 
 ## Tech stack
 
@@ -206,7 +212,7 @@ docs/            requirements, architecture, decisions, security,
 
 | Document | Contents |
 |---|---|
-| [Requirements](docs/requirements.md) | Stakeholders, scope, 16 business rules, 22 acceptance criteria mapped to tests |
+| [Requirements](docs/requirements.md) | Stakeholders, scope, 16 business rules, 23 acceptance criteria mapped to tests |
 | [Architecture](docs/architecture.md) | Components, data model, order state machine, concurrency |
 | [Decision log](docs/decision-log.md) | Why FastAPI over NestJS, why reserve stock at checkout, why tokens in memory, and more |
 | [Security](docs/security.md) | Sessions, rate limits, onboarding, what's deliberately out of scope |
@@ -221,6 +227,7 @@ docs/            requirements, architecture, decisions, security,
 Being upfront about what isn't built yet:
 
 - **Partial shipments and returns:** an order ships and is invoiced as a whole.
+- **Refunds are recorded, not paid out:** no real money moves, and there is no credit-note document.
 - **Password reset and MFA:** the email infrastructure is ready for reset; it isn't built yet.
 - **Rate limiting is per process:** correct for this single-process setup, but would need Redis with several servers.
 - **No HTTPS locally:** set `COOKIE_SECURE=true` when deploying behind TLS.
