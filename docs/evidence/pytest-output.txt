@@ -1,2 +1,2 @@
-# pytest run 2026-12-15T10:06:07Z against PostgreSQL 16
-======================== 62 passed in 113.23s (0:01:53) ========================
+# pytest run 2026-12-22T11:49:18Z against PostgreSQL 16
+80 passed, 1 warning in 170.64s (0:02:50)

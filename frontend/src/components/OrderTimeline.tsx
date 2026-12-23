@@ -19,7 +19,7 @@ function describe(e: Event): { text: string; note?: string; tone: string; icon: 
   if (e.action === "order.status_changed") {
     const to = String(d.to);
     const note = to === "APPROVED" && d.invoice_number ? `Invoice ${d.invoice_number} issued`
-      : to === "CANCELLED" ? `${d.reason ?? ""}${d.invoice_voided ? ` · invoice ${d.invoice_voided} voided` : ""}`
+      : to === "CANCELLED" ? `${d.reason ?? ""}${d.invoice_voided ? ` · invoice ${d.invoice_voided} voided` : ""}${d.refund_due ? ` · refund due on ${d.refund_due}` : ""}`
       : undefined;
     return { text: STATUS_TEXT[to] ?? `Changed status to ${to}`, note, tone: to === "CANCELLED" ? "bad" : "good", icon: STATUS_ICON[to] ?? "check" };
   }

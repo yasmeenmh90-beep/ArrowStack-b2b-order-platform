@@ -55,15 +55,15 @@ def _lock_products(db: Session, product_ids: list[int]) -> dict[int, Product]:
 
 def checkout(db: Session, user: User, notes: str | None) -> Order:
     """Turn the user's cart into a PENDING order and reserve stock atomically."""
+    # Lock the company row first: serialises checkouts per company so two
+    # simultaneous orders can't both pass the credit check.
+    company = db.scalar(select(Company).where(Company.id == user.company_id).with_for_update())
+
     cart = db.scalars(
         select(CartItem).where(CartItem.user_id == user.id).order_by(CartItem.id)
     ).all()
     if not cart:
         raise BusinessRuleError("Cart is empty")
-
-    # Lock the company row first: serialises checkouts per company so two
-    # simultaneous orders can't both pass the credit check.
-    company = db.scalar(select(Company).where(Company.id == user.company_id).with_for_update())
 
     products = _lock_products(db, [c.product_id for c in cart])
 
@@ -173,6 +173,8 @@ def change_status(
     if user.role == Role.CUSTOMER and order.company_id != user.company_id:
         raise ForbiddenError("This order belongs to another company")
 
+    # Lock and re-read the order so two simultaneous changes can't both pass the checks below.
+    db.refresh(order, with_for_update=True)
     old_status = order.status
     options = TRANSITIONS[old_status]
     if new_status not in options:
@@ -200,9 +202,19 @@ def change_status(
         order.cancel_reason = reason.strip()
         details["reason"] = order.cancel_reason
         details["restocked"] = [{"sku": i.sku, "qty": i.quantity} for i in order.items]
-        if order.invoice is not None and order.invoice.status == InvoiceStatus.UNPAID:
-            order.invoice.status = InvoiceStatus.VOID
-            details["invoice_voided"] = order.invoice.invoice_number
+        invoice = order.invoice
+        if invoice is not None:
+            # Lock it so a payment recorded at the same moment can't be lost.
+            db.refresh(invoice, with_for_update=True)
+            if invoice.status == InvoiceStatus.UNPAID:
+                invoice.status = InvoiceStatus.VOID
+                details["invoice_voided"] = invoice.invoice_number
+            elif invoice.status == InvoiceStatus.PAID:
+                invoice.status = InvoiceStatus.REFUND_DUE
+                details["refund_due"] = invoice.invoice_number
+                audit.record(db, user, "invoice.refund_due", "invoice", invoice.id,
+                             {"invoice_number": invoice.invoice_number, "amount": invoice.amount,
+                              "order_number": order.order_number})
 
     order.status = new_status
     audit.record(db, user, "order.status_changed", "order", order.id,
@@ -213,11 +225,27 @@ def change_status(
 
 
 def mark_invoice_paid(db: Session, invoice: Invoice, user: User) -> Invoice:
+    db.refresh(invoice, with_for_update=True)
     if invoice.status != InvoiceStatus.UNPAID:
         raise BusinessRuleError(f"Only UNPAID invoices can be paid (current: {invoice.status.value})")
     invoice.status = InvoiceStatus.PAID
     invoice.paid_at = datetime.now(timezone.utc)
     audit.record(db, user, "invoice.paid", "invoice", invoice.id,
+                 {"invoice_number": invoice.invoice_number, "amount": invoice.amount})
+    db.commit()
+    db.refresh(invoice)
+    return invoice
+
+
+def mark_invoice_refunded(db: Session, invoice: Invoice, user: User) -> Invoice:
+    """Record that the customer got their money back for an order cancelled after payment."""
+    db.refresh(invoice, with_for_update=True)
+    if invoice.status != InvoiceStatus.REFUND_DUE:
+        raise BusinessRuleError(
+            f"Only invoices with a refund due can be refunded (current: {invoice.status.value})"
+        )
+    invoice.status = InvoiceStatus.REFUNDED
+    audit.record(db, user, "invoice.refunded", "invoice", invoice.id,
                  {"invoice_number": invoice.invoice_number, "amount": invoice.amount})
     db.commit()
     db.refresh(invoice)

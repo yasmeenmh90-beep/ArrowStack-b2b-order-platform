@@ -61,10 +61,10 @@ users     1───* audit_logs
 | `cart_items` | unique `(user_id, product_id)` — adding again merges the line |
 | `orders` | `order_number` = `ORD-{id:06d}`; status indexed |
 | `order_items` | snapshot of sku, name, list price, discount, net unit price, VAT rate, tax, line total |
-| `invoices` | one per order (unique `order_id`); `INV-{id:06d}`; `UNPAID / PAID / VOID` |
+| `invoices` | one per order (unique `order_id`); `INV-{id:06d}`; `UNPAID / PAID / VOID / REFUND_DUE / REFUNDED` |
 | `audit_logs` | actor id + email copy, action, entity, JSON details, timestamp |
 
-Enums are stored as `VARCHAR` + CHECK (`native_enum=False`) so adding a status later is a plain migration, not `ALTER TYPE`.
+Enums are stored as `VARCHAR` (`native_enum=False`, validated by the application), so adding a status needs no `ALTER TYPE`.
 
 ## Order state machine
 
@@ -72,7 +72,7 @@ Enums are stored as `VARCHAR` + CHECK (`native_enum=False`) so adding a status l
             approve (staff/admin) → invoice issued
  PENDING ───────────────────────────────► APPROVED ──ship──► SHIPPED ──deliver──► DELIVERED
     │                                         │
-    │ cancel (customer/staff/admin)           │ cancel (staff/admin) → invoice voided
+    │ cancel (customer/staff/admin)           │ cancel (staff/admin) → invoice voided, or refund due if paid
     ▼                                         ▼
  CANCELLED ◄──────────────────────────────────┘   (stock returned in both cases)
 ```

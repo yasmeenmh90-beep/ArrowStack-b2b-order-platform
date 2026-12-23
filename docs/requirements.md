@@ -65,7 +65,7 @@ All data is simulated. No real companies, customers or payment systems are invol
 | BR-4 | Checkout locks product rows and reserves stock in one transaction; if any line can't be fulfilled, nothing is reserved. |
 | BR-5 | Order lines snapshot SKU, name and unit price; later catalog changes do not alter past orders. |
 | BR-6 | Allowed transitions: `PENDING→APPROVED` (staff/admin), `PENDING→CANCELLED` (customer/staff/admin), `APPROVED→SHIPPED` (staff/admin), `APPROVED→CANCELLED` (staff/admin), `SHIPPED→DELIVERED` (staff/admin). Anything else is rejected. |
-| BR-7 | Cancelling requires a reason, returns the reserved stock and voids an unpaid invoice. |
+| BR-7 | Cancelling requires a reason, returns the reserved stock and voids an unpaid invoice. If the invoice was already paid it becomes `REFUND_DUE`, and an admin records the refund (`REFUNDED`). |
 | BR-8 | Approving issues exactly one invoice for the order total, due in 30 days. |
 | BR-9 | Only admins mark invoices paid; only `UNPAID` invoices can be paid. |
 | BR-10 | Every state change writes an audit entry in the same transaction as the change. |

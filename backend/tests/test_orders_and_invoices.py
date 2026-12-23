@@ -217,3 +217,70 @@ def test_order_history_hides_staff_identity_from_customers(client, auth, seed):
     customer_view = client.get(f"/api/v1/orders/{oid}/history", headers=auth["acme"]).json()
     assert [e["actor"] for e in customer_view] == ["Acme Buyer", "ArrowDistrib team"]
     assert client.get(f"/api/v1/orders/{oid}/history", headers=auth["beta"]).status_code == 404
+
+
+def _race(n, call):
+    """Run `call` n times at the same moment and return the sorted status codes."""
+    barrier, codes = threading.Barrier(n), []
+
+    def go():
+        tc = TestClient(app, raise_server_exceptions=False)
+        barrier.wait()
+        codes.append(call(tc).status_code)
+
+    threads = [threading.Thread(target=go) for _ in range(n)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    return sorted(codes)
+
+
+def test_double_checkout_of_one_cart_creates_one_order(client, auth, seed, db):
+    beans = seed["products"]["beans"].id
+    for _ in range(3):  # a race may not show on the first try
+        before = _stock(db, beans)
+        _fill_cart(client, auth["acme"], beans, 1)
+        assert _race(4, lambda tc: _place(tc, auth["acme"])) == [201, 422, 422, 422]
+        assert _stock(db, beans) == before - 1
+
+
+def test_simultaneous_cancels_restock_only_once(client, auth, seed, db):
+    beans = seed["products"]["beans"].id
+    for _ in range(3):
+        _fill_cart(client, auth["acme"], beans, 2)
+        oid = _place(client, auth["acme"]).json()["id"]
+        body = {"status": "CANCELLED", "reason": "duplicate"}
+        codes = _race(4, lambda tc: tc.post(f"/api/v1/orders/{oid}/status", json=body, headers=auth["staff"]))
+        assert codes == [200, 422, 422, 422]
+        assert _stock(db, beans) == 100
+
+
+def test_simultaneous_approvals_issue_one_invoice(client, auth, seed):
+    _fill_cart(client, auth["acme"], seed["products"]["beans"].id, 1)
+    oid = _place(client, auth["acme"]).json()["id"]
+    codes = _race(4, lambda tc: tc.post(f"/api/v1/orders/{oid}/status", json={"status": "APPROVED"},
+                                        headers=auth["staff"]))
+    assert codes == [200, 422, 422, 422]
+
+
+def test_cancelling_a_paid_order_makes_a_refund_due(client, auth, seed):
+    _fill_cart(client, auth["acme"], seed["products"]["beans"].id, 1)
+    oid = _place(client, auth["acme"]).json()["id"]
+    inv = client.post(f"/api/v1/orders/{oid}/status", json={"status": "APPROVED"},
+                      headers=auth["staff"]).json()["invoice_id"]
+    refund = f"/api/v1/invoices/{inv}/refund"
+    client.post(f"/api/v1/invoices/{inv}/pay", headers=auth["admin"])
+    assert client.post(refund, headers=auth["admin"]).status_code == 422  # order still stands
+
+    client.post(f"/api/v1/orders/{oid}/status", json={"status": "CANCELLED", "reason": "customer called"},
+                headers=auth["staff"])
+    assert client.get(f"/api/v1/invoices/{inv}", headers=auth["acme"]).json()["status"] == "REFUND_DUE"
+    assert client.get("/api/v1/invoices/summary", headers=auth["acme"]).json()["refund_due"] == 1
+
+    assert client.post(refund, headers=auth["staff"]).status_code == 403
+    assert client.post(refund, headers=auth["admin"]).json()["status"] == "REFUNDED"
+    assert client.post(refund, headers=auth["admin"]).status_code == 422
+    actions = [e["action"] for e in client.get("/api/v1/audit-logs?entity_type=invoice",
+                                               headers=auth["admin"]).json()["items"]]
+    assert actions == ["invoice.refunded", "invoice.refund_due", "invoice.paid", "invoice.issued"]

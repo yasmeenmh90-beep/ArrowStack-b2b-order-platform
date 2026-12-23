@@ -31,12 +31,12 @@
 
 ## Highlights
 
-- **Never oversells.** Checkout locks the product rows and reserves stock in one transaction. A test races two customers for the last 5 units: exactly one order succeeds.
+- **Never oversells.** Checkout locks the product rows and reserves stock in one transaction. Tests race two customers for the last 5 units, and one customer submitting the same cart several times: exactly one order succeeds.
 - **Real pricing rules.** VAT per product (5.5% food, 20% standard), a discount per customer, and a credit limit checked at checkout. Order lines keep a snapshot of the price, so later catalog changes never alter past orders or invoices.
 - **Secure sign-in.** A 15-minute access token held in memory only, plus a rotating refresh token in an httpOnly cookie with reuse detection. Rate limits on login and signup. Other companies' data returns 404. → [security notes](docs/security.md)
 - **Measured performance.** At 10,000 orders the invoice list took **325 ms and returned 1.9 MB**. After pagination and query-matching indexes: **7.5 ms and 6.5 KB**. → [before/after report](docs/performance.md)
 - **Full audit trail.** Every state change and failed sign-in is logged in the same database transaction as the change itself.
-- **Tested end to end.** 64 backend tests on real PostgreSQL, 66 frontend tests, and a Playwright browser test of the whole journey, all running in CI on every push.
+- **Tested end to end.** 80 backend tests on real PostgreSQL, 67 frontend tests, and a Playwright browser test of the whole journey, all running in CI on every push.
 
 ## Screenshots
 
@@ -65,7 +65,7 @@ stateDiagram-v2
     APPROVED --> SHIPPED
     SHIPPED --> DELIVERED
     PENDING --> CANCELLED: customer or staff
-    APPROVED --> CANCELLED: staff<br/>(stock returned, invoice voided)
+    APPROVED --> CANCELLED: staff<br/>(stock returned, invoice voided<br/>or refund due if already paid)
 ```
 
 New businesses follow their own path: **apply → confirm email → admin approves or rejects (with a reason) → sign in**. They're emailed at each step.
@@ -79,6 +79,15 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 ```bash
 git clone https://github.com/yasmeenmh90-beep/ArrowStack-b2b-order-platform.git
 cd ArrowStack-b2b-order-platform
+```
+
+Create a `.env` file with a signing key (required; the app won't start without it):
+
+```bash
+echo "JWT_SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" > .env
+```
+
+```bash
 docker compose up -d --build
 ```
 
@@ -106,6 +115,7 @@ Password for all: `Password123!`. The login page also has one-click buttons for 
 
 | Variable | Default | Effect |
 |---|---|---|
+| `JWT_SECRET` | none (required) | Signs access tokens. In Docker the API refuses to start with a placeholder or anything under 32 characters. |
 | `VITE_SHOW_DEMO_ACCOUNTS` | `true` | Shows the one-click demo accounts on the sign-in page. Set to `false` to leave them out of the frontend. It is read at build time, so rebuild after changing it: `VITE_SHOW_DEMO_ACCOUNTS=false docker compose up --build`. |
 
 ### Try this
@@ -146,15 +156,15 @@ In local mode, emails are printed in the backend terminal instead of being sent.
 ## Testing
 
 ```bash
-cd backend && pytest        # 64 tests against PostgreSQL
-cd frontend && npm test     # 66 unit tests (Vitest + Testing Library)
+cd backend && pytest        # 80 tests against PostgreSQL
+cd frontend && npm test     # 67 unit tests (Vitest + Testing Library)
 ```
 
 CI ([`ci.yml`](.github/workflows/ci.yml)) runs three jobs on every push:
 
 | Job | Checks |
 |---|---|
-| Backend | Migrations apply, match the models and roll back cleanly; seed is repeatable; 64 tests |
+| Backend | Migrations apply, match the models and roll back cleanly; seed is repeatable; 80 tests |
 | Frontend | Unit tests, strict TypeScript check, production build |
 | End-to-end | Real browser: signup → email confirmation → approval → discounted order and credit check → ship → CSV import → payment → PDF → data isolation. Fails on any console error. |
 
@@ -182,11 +192,11 @@ backend/
                  email, product_import, invoice_pdf, audit
     models.py    SQLAlchemy models    schemas.py   Pydantic schemas
   alembic/       6 migrations (with data backfills)
-  tests/         64 tests
+  tests/         80 tests
 frontend/
   src/pages/     one file per screen
   src/components/ layout, UI primitives, icons
-  src/__tests__/ 66 unit tests
+  src/__tests__/ 67 unit tests
 scripts/         smoke_test.py (Playwright), perf_benchmark.py
 docs/            requirements, architecture, decisions, security,
                  performance, test evidence, work log, screenshots

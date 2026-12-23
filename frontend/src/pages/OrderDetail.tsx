@@ -10,7 +10,7 @@ const ACTION: Record<OrderStatus, { label: string; done: string; confirm: string
   APPROVED: { label: "Approve", done: "approved and invoiced", confirm: "This confirms the order for dispatch and issues an invoice due in 30 days." },
   SHIPPED: { label: "Mark as shipped", done: "marked as shipped", confirm: "Confirm the goods have left the warehouse." },
   DELIVERED: { label: "Mark as delivered", done: "marked as delivered", confirm: "Confirm the customer has received the goods." },
-  CANCELLED: { label: "Cancel order", done: "cancelled", confirm: "Reserved stock returns to inventory and any unpaid invoice is voided. This can't be undone." },
+  CANCELLED: { label: "Cancel order", done: "cancelled", confirm: "Reserved stock returns to inventory and an unpaid invoice is voided. If it was already paid, it is marked as refund due. This can't be undone." },
   PENDING: { label: "Reopen", done: "reopened", confirm: "" },
 };
 

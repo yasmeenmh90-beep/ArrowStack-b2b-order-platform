@@ -55,6 +55,8 @@ class InvoiceStatus(str, enum.Enum):
     UNPAID = "UNPAID"
     PAID = "PAID"
     VOID = "VOID"
+    REFUND_DUE = "REFUND_DUE"  # order cancelled after payment; money still to be returned
+    REFUNDED = "REFUNDED"
 
 
 class TimestampMixin:

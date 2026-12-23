@@ -12,7 +12,7 @@ export default function Invoices() {
   const toast = useToast();
   const { get, set, page, setPage } = useFilters();
   const highlight = Number(get("highlight"));
-  const status = get("status", ["UNPAID", "OVERDUE", "PAID", "VOID"]);
+  const status = get("status", ["UNPAID", "OVERDUE", "PAID", "VOID", "REFUND_DUE", "REFUNDED"]);
   const query = new URLSearchParams({ page: String(page), page_size: "25" });
   if (status === "OVERDUE") query.set("overdue", "true");
   else if (status) query.set("status", status);
@@ -21,6 +21,7 @@ export default function Invoices() {
   const [paying, setPaying] = useState<Invoice | null>(null);
   const action = useAction();
   const isAdmin = hasRole("ADMIN");
+  const refunding = paying?.status === "REFUND_DUE";
   const internal = hasRole("ADMIN", "STAFF");
 
   const rows = invoices.data?.items ?? [];
@@ -43,7 +44,7 @@ export default function Invoices() {
       )}
       <div className="toolbar">
         <Segmented label="Status" value={status} onChange={(v) => set({ status: v, highlight: "" })}
-          options={[["", "All", sm?.total], ["UNPAID", "Unpaid", sm?.unpaid], ["OVERDUE", "Overdue", sm?.overdue], ["PAID", "Paid", sm?.paid], ["VOID", "Void", sm?.void]]} />
+          options={[["", "All", sm?.total], ["UNPAID", "Unpaid", sm?.unpaid], ["OVERDUE", "Overdue", sm?.overdue], ["PAID", "Paid", sm?.paid], ["VOID", "Void", sm?.void], ["REFUND_DUE", "Refund due", sm?.refund_due], ["REFUNDED", "Refunded", sm?.refunded]]} />
       </div>
       <ErrorBox error={invoices.error} onRetry={invoices.reload} />
       <ErrorBox error={linked.error} onRetry={linked.reload} />
@@ -79,6 +80,7 @@ export default function Invoices() {
                             <Icon.download size={17} />
                           </button>
                           {isAdmin && inv.status === "UNPAID" && <button className="btn small" onClick={() => setPaying(inv)}>Record payment</button>}
+                          {isAdmin && inv.status === "REFUND_DUE" && <button className="btn small" onClick={() => setPaying(inv)}>Record refund</button>}
                         </div>
                       </td>
                     </tr>
@@ -93,20 +95,22 @@ export default function Invoices() {
 
       {paying && (
         <Modal
-          title={`Record payment for ${paying.invoice_number}`}
-          submitLabel="Record payment"
+          title={`Record ${refunding ? "refund" : "payment"} for ${paying.invoice_number}`}
+          submitLabel={refunding ? "Record refund" : "Record payment"}
           busy={action.busy}
           error={action.error}
           onClose={() => { setPaying(null); action.reset(); }}
           onSubmit={() => action.run(async () => {
-            await api.post(`/invoices/${paying.id}/pay`);
-            toast(`Payment recorded for ${paying.invoice_number}`);
+            await api.post(`/invoices/${paying.id}/${refunding ? "refund" : "pay"}`);
+            toast(`${refunding ? "Refund" : "Payment"} recorded for ${paying.invoice_number}`);
             invoices.reload();
             linked.reload();
             summary.reload();
           }, () => setPaying(null))}
         >
-          <p>Confirm that <b>{paying.company_name}</b> has paid <b>{money(paying.amount)}</b>. The invoice will be marked as paid.</p>
+          {refunding
+            ? <p>Confirm that <b>{money(paying.amount)}</b> has been returned to <b>{paying.company_name}</b>. The invoice will be marked as refunded.</p>
+            : <p>Confirm that <b>{paying.company_name}</b> has paid <b>{money(paying.amount)}</b>. The invoice will be marked as paid.</p>}
         </Modal>
       )}
     </>

@@ -203,11 +203,14 @@ def invoice_summary(db: Session = Depends(get_db), user: User = Depends(get_curr
             func.count().filter(unpaid),
             func.count().filter(Invoice.status == InvoiceStatus.PAID),
             func.count().filter(Invoice.status == InvoiceStatus.VOID),
+            func.count().filter(Invoice.status == InvoiceStatus.REFUND_DUE),
+            func.count().filter(Invoice.status == InvoiceStatus.REFUNDED),
             func.count().filter(unpaid, Invoice.due_on < date.today()),
             func.coalesce(func.sum(Invoice.amount).filter(unpaid), 0),
         ).select_from(Invoice).where(*_invoice_scope(user))
     ).one()
-    return InvoiceSummary(total=row[0], unpaid=row[1], paid=row[2], void=row[3], overdue=row[4], outstanding_amount=row[5])
+    return InvoiceSummary(total=row[0], unpaid=row[1], paid=row[2], void=row[3], refund_due=row[4],
+                          refunded=row[5], overdue=row[6], outstanding_amount=row[7])
 
 
 @router.get("/invoices/{invoice_id}", response_model=InvoiceOut)
@@ -233,6 +236,15 @@ def pay_invoice(invoice_id: int, db: Session = Depends(get_db), user: User = Dep
     if inv is None:
         raise NotFoundError("Invoice not found")
     return to_invoice_out(order_service.mark_invoice_paid(db, inv, user))
+
+
+@router.post("/invoices/{invoice_id}/refund", response_model=InvoiceOut)
+def refund_invoice(invoice_id: int, db: Session = Depends(get_db), user: User = Depends(admin_only)):
+    """Record a refund for an order that was cancelled after it was paid."""
+    inv = db.get(Invoice, invoice_id)
+    if inv is None:
+        raise NotFoundError("Invoice not found")
+    return to_invoice_out(order_service.mark_invoice_refunded(db, inv, user))
 
 
 # ---------- Dashboard ----------

@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
+    def validate_for_production(self) -> None:
+        """Refuse to start with a guessable signing key: anyone who knows it can forge an admin token."""
+        placeholder = self.jwt_secret.lower().startswith(("change-me", "replace-with", "dev-only"))
+        if self.environment == "production" and (placeholder or len(self.jwt_secret) < 32):
+            raise RuntimeError("JWT_SECRET must be a random value of at least 32 characters in production")
+
 
 @lru_cache
 def get_settings() -> Settings:

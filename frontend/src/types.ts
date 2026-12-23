@@ -1,6 +1,6 @@
 export type Role = "ADMIN" | "STAFF" | "CUSTOMER";
 export type OrderStatus = "PENDING" | "APPROVED" | "SHIPPED" | "DELIVERED" | "CANCELLED";
-export type InvoiceStatus = "UNPAID" | "PAID" | "VOID";
+export type InvoiceStatus = "UNPAID" | "PAID" | "VOID" | "REFUND_DUE" | "REFUNDED";
 export type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type StockStatus = "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
 
@@ -157,6 +157,8 @@ export interface InvoiceSummary {
   unpaid: number;
   paid: number;
   void: number;
+  refund_due: number;
+  refunded: number;
   overdue: number;
   outstanding_amount: string;
 }

@@ -16,12 +16,13 @@ import { Icon } from "./icons";
 // ---------- Badges ----------
 const BADGE_CLASS: Record<string, string> = {
   PENDING: "amber", APPROVED: "blue", SHIPPED: "violet", DELIVERED: "green", CANCELLED: "grey",
-  UNPAID: "amber", PAID: "green", VOID: "grey", OVERDUE: "red",
+  UNPAID: "amber", PAID: "green", VOID: "grey", OVERDUE: "red", REFUND_DUE: "red", REFUNDED: "grey",
   IN_STOCK: "green", LOW_STOCK: "amber", OUT_OF_STOCK: "red",
   ADMIN: "violet", STAFF: "blue", CUSTOMER: "grey",
 };
 const BADGE_TEXT: Record<string, string> = {
   IN_STOCK: "In stock", LOW_STOCK: "Low stock", OUT_OF_STOCK: "Out of stock",
+  REFUND_DUE: "Refund due", REFUNDED: "Refunded",
   ADMIN: "Admin", STAFF: "Staff", CUSTOMER: "Buyer",
 };
 

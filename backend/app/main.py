@@ -12,6 +12,7 @@ from app.routers import admin, audit, auth, cart, orders, products
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 settings = get_settings()
+settings.validate_for_production()
 
 app = FastAPI(
     title=settings.app_name,

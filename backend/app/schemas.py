@@ -18,6 +18,14 @@ class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+def not_null(value):
+    """For PATCH bodies: a field may be left out, but not set to null when its column is required.
+    (Pydantic doesn't validate defaults, so this only runs when the client sent the field.)"""
+    if value is None:
+        raise ValueError("must not be null")
+    return value
+
+
 class Page(BaseModel, Generic[T]):
     items: list[T]
     total: int
@@ -100,6 +108,8 @@ class CompanyUpdate(BaseModel):
     discount_percent: Discount | None = None
     credit_limit: Money | None = None  # send null to remove the limit
 
+    _required = field_validator("name", "is_active", "discount_percent")(not_null)
+
 
 class CompanyOut(ORMModel):
     id: int
@@ -132,6 +142,8 @@ class UserUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=200)
     is_active: bool | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
+
+    _required = field_validator("full_name", "is_active", "password")(not_null)
 
 
 class UserOut(ORMModel):
@@ -171,6 +183,8 @@ class ProductUpdate(BaseModel):
     vat_rate: VatRate | None = None
     low_stock_threshold: int | None = Field(default=None, ge=0)
     is_active: bool | None = None
+
+    _required = field_validator("name", "unit_price", "vat_rate", "low_stock_threshold", "is_active")(not_null)
 
 
 class StockAdjustment(BaseModel):
@@ -314,6 +328,8 @@ class InvoiceSummary(BaseModel):
     unpaid: int
     paid: int
     void: int
+    refund_due: int
+    refunded: int
     overdue: int
     outstanding_amount: Decimal
 

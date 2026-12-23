@@ -12,6 +12,8 @@ const ACTION_TEXT: Record<string, string> = {
   "order.status_changed": "Changed order status",
   "invoice.issued": "Issued invoice",
   "invoice.paid": "Recorded payment",
+  "invoice.refund_due": "Refund due",
+  "invoice.refunded": "Recorded refund",
   "product.created": "Added product",
   "product.updated": "Edited product",
   "product.stock_adjusted": "Adjusted stock",

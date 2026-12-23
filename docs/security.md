@@ -26,7 +26,7 @@ What is implemented, why, and what is knowingly left out.
 | `POST /auth/resend-verification` | 5 per IP per hour | 429 |
 | `POST /auth/refresh` | 120 per IP per minute | 429 |
 
-Behind nginx, uvicorn runs with `--proxy-headers` so the limit applies to the real client IP, not the proxy's.
+Behind nginx, uvicorn runs with `--proxy-headers` so the limit applies to the real client IP, not the proxy's. nginx overwrites `X-Forwarded-For` instead of appending to it, and the API port is published on loopback only, so a client can't dodge the limit by sending its own header.
 
 **Known limitation:** the limiter is in-memory, per process. The Docker setup runs one API process, so this is correct here. With several workers or servers, each would count separately; the fix is a shared store (Redis) behind the same `limiter` interface.
 
@@ -48,6 +48,6 @@ Behind nginx, uvicorn runs with `--proxy-headers` so the limit applies to the re
 - **HTTPS:** terminate TLS at the proxy and set `COOKIE_SECURE=true`.
 - **Password reset:** the email infrastructure exists; a reset flow would reuse the purpose-token pattern.
 - **MFA** for admin accounts.
-- **Secrets management:** `JWT_SECRET` comes from the environment; production would use a secrets manager and key rotation.
+- **Secrets management:** `JWT_SECRET` comes from the environment and has no default in Docker (placeholders and short values are refused at start-up); production would use a secrets manager and key rotation.
 - **Shared rate-limit store** (see above) and a WAF or bot protection on signup.
 - **Content-Security-Policy** headers in nginx, to further reduce XSS risk.

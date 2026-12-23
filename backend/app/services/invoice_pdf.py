@@ -54,7 +54,7 @@ def render(inv: Invoice) -> bytes:
             pdf.cell(90, 5, _t(line), new_x="LMARGIN", new_y="NEXT")
     meta = [("Invoice", inv.invoice_number), ("Order", order.order_number),
             ("Issued", inv.issued_on.strftime("%d %b %Y")), ("Due", inv.due_on.strftime("%d %b %Y")),
-            ("Status", inv.status.value)]
+            ("Status", inv.status.value.replace("_", " "))]
     for i, (k, v) in enumerate(meta):
         pdf.set_xy(120, y + i * 5)
         pdf.set_font("Helvetica", "", 9)

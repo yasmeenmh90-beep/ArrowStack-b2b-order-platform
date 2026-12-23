@@ -4,9 +4,9 @@
 
 | Check | Result | Raw output |
 |---|---|---|
-| Backend tests (pytest, PostgreSQL 16, clean virtualenv from `requirements-dev.txt`) | **64 passed** | `evidence/pytest-output.txt` |
+| Backend tests (pytest, PostgreSQL 16, clean virtualenv from `requirements-dev.txt`) | **80 passed** | `evidence/pytest-output.txt` |
 | Migrations 0001–0006: upgrade → `alembic check` → downgrade → upgrade | Clean, no model/schema drift. Backfills tested on legacy rows: 0002 (companies → approved), 0004 (order lines → list price + 20% VAT), 0006 (existing users → email verified). | `evidence/migration-check.txt` |
-| Frontend unit tests (Vitest + Testing Library) | **66 passed** | `evidence/vitest-output.txt` |
+| Frontend unit tests (Vitest + Testing Library) | **67 passed** | `evidence/vitest-output.txt` |
 | Frontend: `tsc --noEmit` (strict) + `vite build` | Passes | — |
 | Performance at 10,000 orders | Invoice list 325 ms → 7.5 ms | `performance.md`, `evidence/perf-results.json` |
 | Browser smoke test (Playwright, Chromium) | Full flow passes, no console errors | `screenshots/` |
@@ -86,4 +86,15 @@ Review of `frontend/src` on 2026-12-18. Numbers are the review's finding numbers
 
 - Rate limiting is per process (see `security.md`).
 - Partial shipments and returns are not implemented.
-- Single flat VAT rate; no per-customer pricing or credit limits.
+- A refund is recorded as a status change only; no money moves and there is no credit-note document.
+
+## Bugs found by the pre-submission review (2026-12-22)
+
+| Symptom | Cause | Fix | Test |
+|---|---|---|---|
+| The same cart submitted several times at once created several orders | The cart was read before the company row was locked | Lock first, then read the cart | `test_double_checkout_of_one_cart_creates_one_order` |
+| Simultaneous cancels returned the stock more than once; simultaneous approvals gave a 500 | The order row wasn't locked before its status was checked | Lock and re-read the order | `test_simultaneous_cancels_restock_only_once`, `test_simultaneous_approvals_issue_one_invoice` |
+| Cancelling a paid order left its invoice as paid | Only unpaid invoices were handled | New `REFUND_DUE` and `REFUNDED` states | `test_cancelling_a_paid_order_makes_a_refund_due` |
+| `null` for a required field in a PATCH gave a 500 | Update schemas accepted `null` | Rejected with a 422 | `test_hardening.py` |
+| The signing key had a public default | Fallback value in `docker-compose.yml` | Required, and checked at start-up | `test_hardening.py` |
+| Per-IP limits could be dodged with a fake `X-Forwarded-For` | nginx appended to the client's header | nginx overwrites it | Manual check through nginx |
