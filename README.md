@@ -226,4 +226,4 @@ Being upfront about what isn't built yet:
 
 ## Author
 
-Built by **Muhammad Hassan** as Project 1 of the Arrowstack Full Stack Development Internship · [LinkedIn](https://www.linkedin.com/in/muhammadhassan2000)
+Built by **Yasmeen Azmat Ali** as Project 1 of the Arrowstack Full Stack Development Internship · [GitHub](https://github.com/yasmeenmh90-beep)
